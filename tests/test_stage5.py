@@ -124,3 +124,45 @@ async def test_changes_are_committed_before_the_reply_is_sent(sessionmaker: asyn
     h = BotHarness(app.build_dispatcher(sessionmaker, settings), bot, fake)
     await h.send(77, "/start")  # first contact: the user row is created by this update
     assert seen_in_db and all(seen_in_db)
+
+
+async def test_worker_stops_promptly_on_signal(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    """`docker compose stop`: the worker must leave its sleep at once instead of being killed."""
+    from smartday.worker.runner import Worker
+
+    bot, _ = make_bot()
+    settings = Settings(bot_token="1:x", worker_interval_seconds=3600)
+    w = Worker(sessionmaker, bot, settings)
+    passes = 0
+
+    async def fake_tick(now: dt.datetime | None = None) -> bool:
+        nonlocal passes
+        passes += 1
+        return False
+
+    w.tick = fake_tick  # type: ignore[method-assign]
+    stop = asyncio.Event()
+    task = asyncio.create_task(w.run_forever(stop))
+    await asyncio.sleep(0.05)  # first pass done, now sleeping for an hour
+    stop.set()
+    await asyncio.wait_for(task, timeout=2)
+    assert passes == 1
+
+
+async def test_worker_finishes_the_current_pass_before_stopping(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    from smartday.worker.runner import Worker
+
+    bot, _ = make_bot()
+    w = Worker(sessionmaker, bot, Settings(bot_token="1:x", worker_interval_seconds=3600))
+    stop = asyncio.Event()
+    finished: list[bool] = []
+
+    async def slow_tick(now: dt.datetime | None = None) -> bool:
+        stop.set()  # shutdown requested in the middle of a pass
+        await asyncio.sleep(0.05)
+        finished.append(True)
+        return True  # "batch full" would normally loop again at once
+
+    w.tick = slow_tick  # type: ignore[method-assign]
+    await asyncio.wait_for(w.run_forever(stop), timeout=2)
+    assert finished == [True]

@@ -46,6 +46,7 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "smartday.worker"]
+    stop_grace_period: 30s   # lets a running pass (e.g. 300 reminders ≈ 12 s) finish before shutdown
     depends_on:
       migrate:
         condition: service_completed_successfully

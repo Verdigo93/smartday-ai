@@ -6,7 +6,7 @@ Stage 5 · 2026-12-07 · Python 3.12.10, Windows 10, SQLite test database.
 
 | Check | Result |
 |---|---|
-| Python tests (`pytest`) | **236 passed**, 0 failed, ~60 s |
+| Python tests (`pytest`) | **238 passed**, 0 failed, ~60 s |
 | Mini App tests (`vitest`) | **13 passed** |
 | Type check (`tsc --strict`) and lint (`ruff`) | clean |
 | Coverage, lines | **89.5 %** |
@@ -46,7 +46,7 @@ Anthropic and OpenAI (tests use an in-memory Telegram API and fake AI providers,
 | `test_recurrence.py` | 9 | RFC 5545 rules, DST-safe conversion |
 | `test_i18n_and_schema.py` | 9 | identical keys and placeholders in 3 languages |
 | `test_chat_flows.py` | 6 | inline date picker (all paths, stale buttons), notes, foreign task ids |
-| `test_stage5.py` | 6 | performance guarantees below |
+| `test_stage5.py` | 8 | performance guarantees below |
 | `webapp/src/__tests__` | 13 | i18n parity, calendar grid, API client |
 
 ## Load test

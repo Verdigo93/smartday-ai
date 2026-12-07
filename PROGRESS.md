@@ -404,3 +404,7 @@ video, recorded on the author's PC, and the code is published on GitHub (with th
   the updates ran one at a time, so it never showed. Fixed with per-chat `last_markup(chat_id)`; `test_bot_flows.py`
   passes 3/3 runs on PostgreSQL and on SQLite.
 - The author's account filled with the demo week (12 tasks, 3 reminders, 3 notes, 1 list) for the demo video.
+- Graceful worker shutdown: `docker compose stop` used to kill the worker after 10 s (exit 137). In a container the
+  process is PID 1, where SIGTERM without a handler is ignored. The worker now handles SIGTERM/SIGINT, finishes the
+  pass in progress and exits. Measured in Docker: stopped in 1.2 s, exit code 0. `stop_grace_period: 30s` gives a
+  large pass (300 reminders ≈ 12 s) time to finish. 2 new tests; 238 pass.

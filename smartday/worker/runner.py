@@ -68,13 +68,20 @@ class Worker:
             })
         return r.claimed >= self.settings.worker_batch_size
 
-    async def run_forever(self) -> None:
+    async def run_forever(self, stop: asyncio.Event | None = None) -> None:
+        """Loop until ``stop`` is set. A pass that has started is always finished first, so a shutdown never
+        interrupts a reminder between "sent" and "marked as sent"."""
+        stop = stop or asyncio.Event()
         log.info("worker started, interval=%ss, demo_mode=%s", self.settings.worker_interval_seconds,
                  self.settings.demo_mode)
-        while True:
+        while not stop.is_set():
             try:
                 if await self.tick():
                     continue  # keep draining a full batch
             except Exception:
                 log.exception("worker tick failed")
-            await asyncio.sleep(self.settings.worker_interval_seconds)
+            try:  # sleep until the next pass, but wake up at once on shutdown
+                await asyncio.wait_for(stop.wait(), self.settings.worker_interval_seconds)
+            except TimeoutError:
+                pass
+        log.info("worker stopped")
