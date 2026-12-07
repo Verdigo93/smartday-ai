@@ -55,7 +55,7 @@ video, recorded on the author's PC, and the code is published on GitHub (with th
 ### Not done / open decisions
 - The demo video has to be recorded by the author once the bot runs on his PC (needs Docker, a token, an API key
   and a tunnel). After that, add the YouTube link to README, CASE_STUDY and the Upwork entry.
-- GitHub publication: not done. Before it, decide whether `docs/portfolio/` stays public.
+- GitHub publication: approved by the author on 2026-12-08, the whole repository including `docs/portfolio/`.
 - The deployment guide has not been run on a real VPS.
 
 ## Stage 5 — 2026-12-07

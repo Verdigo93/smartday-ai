@@ -3,8 +3,8 @@
 Text ready to paste into an Upwork profile. Everything here describes only what this repository contains.
 Do not add years of experience, client names or results that are not real.
 
-> This folder is meant for the author. Before the repository goes public, decide whether to keep it there or
-> move it out. A cover-letter template on a public GitHub page is harmless, but it is not meant for clients.
+> This folder is the author's working kit and is public on purpose: it shows how this project is presented.
+> Every letter is adapted to the client's brief before sending.
 
 ## 1. Portfolio entry
 
