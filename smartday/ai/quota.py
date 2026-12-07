@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from smartday.db.models import AiUsage, User
 from smartday.parsing.recurrence import local_now
+from smartday.services import metrics
 
 
 async def _row(session: AsyncSession, user: User, now: dt.datetime) -> AiUsage:
@@ -29,6 +30,7 @@ async def try_consume(session: AsyncSession, user: User, limit: int, now: dt.dat
         return False
     row.requests += 1
     await session.flush()
+    await metrics.incr(session, metrics.AI_REQUEST, now=now)
     return True
 
 

@@ -9,7 +9,11 @@ from collections.abc import Sequence
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
 
 from smartday.bot.callbacks import (
+    AdminCb,
     CalCb,
+    DataCb,
+    DemoCb,
+    DigCb,
     ItemCb,
     ListCb,
     Nav,
@@ -17,6 +21,7 @@ from smartday.bot.callbacks import (
     QuickCb,
     RemCb,
     SetCb,
+    StatsCb,
     TaskCb,
     UndoCb,
 )
@@ -32,6 +37,8 @@ TIMEZONES = (
     "America/New_York", "America/Chicago", "America/Los_Angeles", "Asia/Dubai",
 )
 QUIET_PRESETS = ("22:00-07:00", "23:00-08:00", "00:00-09:00")
+MORNING_TIMES = ("06:00", "07:00", "08:00", "09:00", "10:00")
+EVENING_TIMES = ("18:00", "19:00", "20:00", "21:00", "22:00")
 
 Row = list[InlineKeyboardButton]
 
@@ -250,14 +257,81 @@ def settings_kb(tr: Translator) -> InlineKeyboardMarkup:
     return kb(
         [
             [btn(tr("btn.language"), SetCb(a="lang")), btn(tr("btn.timezone"), SetCb(a="tz"))],
-            [btn(tr("btn.quiet"), SetCb(a="quiet"))],
+            [btn(tr("btn.quiet"), SetCb(a="quiet")), btn(tr("btn.digests"), DigCb(a="open"))],
+            [btn(tr("btn.stats"), StatsCb(off=0)), btn(tr("btn.my_data"), DataCb(a="open"))],
             back_row(tr),
         ]
     )
 
 
+def digests_kb(tr: Translator, weekly_on: bool) -> InlineKeyboardMarkup:
+    state = tr("dig.on") if weekly_on else tr("dig.off")
+    return kb(
+        [
+            [btn(tr("btn.dig_morning"), DigCb(a="m")), btn(tr("btn.dig_evening"), DigCb(a="e"))],
+            [btn(tr("btn.dig_weekly", state=state), DigCb(a="w"))],
+            [btn(tr("btn.back"), Nav(to="set"))],
+        ]
+    )
+
+
+def digest_times(tr: Translator, kind: str) -> InlineKeyboardMarkup:
+    times = MORNING_TIMES if kind == "m" else EVENING_TIMES
+    action = "setm" if kind == "m" else "sete"
+    rows: list[Row] = [[btn(t, DigCb(a=action, v=t.replace(":", ""))) for t in times]]  # ':' is the separator
+    rows.append([btn(tr("btn.dig_off"), DigCb(a=action, v="off"))])
+    rows.append([btn(tr("btn.back"), DigCb(a="open"))])
+    return kb(rows)
+
+
+def stats_nav(tr: Translator, off: int, can_back: bool) -> InlineKeyboardMarkup:
+    row: Row = []
+    if can_back:
+        row.append(btn(tr("btn.prev_week"), StatsCb(off=off - 1)))
+    if off < 0:
+        row.append(btn(tr("btn.next_week"), StatsCb(off=off + 1)))
+    rows = [row] if row else []
+    rows.append([btn(tr("btn.back"), Nav(to="set"))])
+    return kb(rows)
+
+
+def open_day(tr: Translator) -> InlineKeyboardMarkup:
+    return kb([[btn(tr("btn.open_day"), Nav(to="day"), "primary")]])
+
+
+def open_stats(tr: Translator) -> InlineKeyboardMarkup:
+    return kb([[btn(tr("btn.stats"), StatsCb(off=0))]])
+
+
+def my_data(tr: Translator) -> InlineKeyboardMarkup:
+    return kb(
+        [
+            [btn("JSON", DataCb(a="json")), btn("CSV", DataCb(a="csv")), btn(tr("btn.ics"), DataCb(a="ics"))],
+            [btn(tr("btn.delete_all"), DataCb(a="del"), "danger")],
+            [btn(tr("btn.back"), Nav(to="set"))],
+        ]
+    )
+
+
+def confirm_delete_all(tr: Translator) -> InlineKeyboardMarkup:
+    return kb([[btn(tr("btn.delete_all_ok"), DataCb(a="delok"), "danger")], [btn(tr("btn.cancel"), DataCb(a="open"))]])
+
+
+def admin_nav(tr: Translator, current: str) -> InlineKeyboardMarkup:
+    tabs = ("home", "usage", "system", "errors")
+    row = [btn(("вЂў " if to == current else "") + tr(f"adm.tab_{to}"), AdminCb(to=to)) for to in tabs]
+    return kb([row[:2], row[2:]])
+
+
+def demo_confirm(tr: Translator) -> InlineKeyboardMarkup:
+    return kb([[btn(tr("btn.demo_fill"), DemoCb(a="run"), "primary")], [btn(tr("btn.cancel"), QuickCb(a="cancel"))]])
+
+
 def languages(back: bool = True, tr: Translator | None = None) -> InlineKeyboardMarkup:
-    rows: list[Row] = [[btn("🇺🇦 Українська", SetCb(a="setlang", v="uk")), btn("🇬🇧 English", SetCb(a="setlang", v="en"))]]
+    rows: list[Row] = [
+        [btn("🇺🇦 Українська", SetCb(a="setlang", v="uk")), btn("🇬🇧 English", SetCb(a="setlang", v="en"))],
+        [btn("Русский", SetCb(a="setlang", v="ru"))],
+    ]
     if back and tr is not None:
         rows.append([btn(tr("btn.back"), Nav(to="set"))])
     return kb(rows)

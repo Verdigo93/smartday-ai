@@ -23,7 +23,7 @@ from aiogram.methods import (
     SetMyCommands,
     TelegramMethod,
 )
-from aiogram.types import CallbackQuery, Chat, Message, Update, User
+from aiogram.types import CallbackQuery, Chat, InlineKeyboardMarkup, Message, Update, User
 
 BOT_ID = 999
 BOT_USER = User(id=BOT_ID, is_bot=True, first_name="SmartDay", username="smartday_test_bot")
@@ -53,7 +53,8 @@ class FakeSession(BaseSession):
             msg_id = method.message_id if isinstance(method, EditMessageText) and method.message_id else next(self._ids)
             return Message(
                 message_id=msg_id, date=now, chat=Chat(id=chat_id, type="private"), from_user=BOT_USER,
-                text=method.text, reply_markup=method.reply_markup if not hasattr(method.reply_markup, "keyboard") else None,
+                text=method.text,
+                reply_markup=method.reply_markup if isinstance(method.reply_markup, InlineKeyboardMarkup) else None,
             ).as_(bot)
         if isinstance(method, GetMe):
             return BOT_USER

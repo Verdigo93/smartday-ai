@@ -1,4 +1,4 @@
-"""Reminder worker entry point: ``python -m smartday.worker``."""
+"""Worker entry point (reminders, digests, demo cleanup): ``python -m smartday.worker``."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from smartday.bot.app import make_bot
 from smartday.config import get_settings
 from smartday.db.session import make_engine, make_sessionmaker
 from smartday.logging_setup import setup_logging
-from smartday.worker.scheduler import ReminderScheduler
+from smartday.worker.runner import Worker
 
 
 async def main() -> None:
@@ -19,7 +19,7 @@ async def main() -> None:
     engine = make_engine(settings.database_url)
     bot = make_bot(settings.bot_token)
     try:
-        await ReminderScheduler(make_sessionmaker(engine), bot, settings).run_forever()
+        await Worker(make_sessionmaker(engine), bot, settings).run_forever()
     finally:
         await bot.session.close()
         await engine.dispose()

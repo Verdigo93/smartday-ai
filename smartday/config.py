@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -56,7 +56,28 @@ class Settings(BaseSettings):
     voice_provider: Literal["none", "openai"] = "none"
     voice_model: str = "gpt-transcribe"
     voice_max_seconds: int = 120
+
+    # Public demo bot (stage 3): /demo sample data, stricter limits, data wiped after a TTL
+    demo_mode: bool = False
+    demo_ttl_hours: int = 24
+    demo_ai_daily_limit: int = 10
+    demo_max_records: int = 50
+
     log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def _demo_limits(self) -> Settings:
+        """In demo mode the stricter limits win over anything set for production."""
+        if self.demo_mode:
+            cap = self.demo_max_records
+            self.ai_daily_limit = min(self.ai_daily_limit, self.demo_ai_daily_limit)
+            self.max_tasks_per_user = min(self.max_tasks_per_user, cap)
+            self.max_notes_per_user = min(self.max_notes_per_user, cap)
+            self.max_reminders_per_user = min(self.max_reminders_per_user, cap)
+            self.max_lists_per_user = min(self.max_lists_per_user, 5)
+            self.max_items_per_list = min(self.max_items_per_list, cap)
+            self.voice_max_seconds = min(self.voice_max_seconds, 30)
+        return self
 
     @field_validator("admin_ids", mode="before")
     @classmethod

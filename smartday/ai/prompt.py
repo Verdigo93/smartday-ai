@@ -75,7 +75,7 @@ Examples (current date 2026-03-02, Monday, 14:00):
 """
 
 _WEEKDAY = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-_LANG = {"uk": "Ukrainian", "en": "English"}
+_LANG = {"uk": "Ukrainian", "en": "English", "ru": "Russian"}
 
 
 def _clean(text: str) -> str:

@@ -11,14 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from smartday.config import get_settings
 from smartday.db.models import ListItem, ListMember, User, UserList
 from smartday.repositories import ListRepository
-from smartday.services import undo
+from smartday.services import metrics, undo
 from smartday.services.errors import Forbidden, InvalidInput, LimitExceeded, NotFound
 
 MAX_TITLE = 100
 MAX_ITEM = 200
 MAX_MEMBERS = 20
 
-_SPLIT = re.compile(r"\s*(?:[,;\n]|\s(?:і|й|та|and|&)\s)\s*", re.IGNORECASE)
+_SPLIT = re.compile(r"\s*(?:[,;\n]|\s(?:і|й|та|и|and|&)\s)\s*", re.IGNORECASE)
 
 
 def split_items(text: str) -> list[str]:
@@ -80,6 +80,7 @@ class ListService:
         self.session.add_all(items)
         await self.session.flush()
         await undo.record(self.session, self.user.id, "items_added", [undo.op_delete(i) for i in items])
+        await metrics.incr(self.session, metrics.LIST_ITEMS, len(items))
         return items
 
     async def _item(self, item_id: int) -> ListItem:

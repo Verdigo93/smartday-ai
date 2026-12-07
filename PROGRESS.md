@@ -6,10 +6,79 @@
 |---|---|---|
 | 1 | Core version: tasks, reminders, lists, notes, menu, calendar, time zones, UA/EN, date parser, Docker | ✅ Code + automated tests done · ⏳ Telegram & PostgreSQL checks pending (need Docker + token) |
 | 2 | AI (Claude/OpenAI via env), voice messages | ✅ Code + automated tests (fake providers) · ⏳ real API calls not made (no keys) |
-| 3 | Morning/evening digests, weekly stats, admin panel, export (JSON/CSV/ICS), delete-all, demo mode | not started |
+| 3 | Digests, weekly stats, export (JSON/CSV/ICS), delete-all, admin panel, demo mode, Russian language | ✅ Code + automated tests · ⏳ Telegram/PostgreSQL checks pending |
 | 4 | Telegram Mini App | not started |
 | 5 | Testing & optimisation | not started |
 | 6 | Deployment & portfolio materials | not started |
+
+## Stage 3 — 2026-12-07
+
+### Done
+- **Russian language** (user request): full interface (`smartday/i18n/ru.py`, same keys as uk/en), bot commands,
+  language auto-detection (ru/be/kk → Russian), the offline date parser (Russian words are mapped onto the
+  Ukrainian grammar, titles keep the original words) and AI prompts. Interface languages: **3** (UA, EN, RU).
+- **Digests** (`services/digests.py`, `worker/digests.py`, `bot/reports.py`): morning plan, evening summary,
+  weekly report on Sunday. Per-user local times, set in ⚙️ → 🌅 Digests; quiet hours postpone them;
+  empty digests and inactive (14+ days), blocked or not-onboarded users are skipped; a digest over 3 h late is skipped.
+  At most once: `next_*_at` moves forward in the claiming transaction before sending. Time-zone change reschedules.
+- **Statistics** (`services/stats.py`): created / completed / completion of planned tasks, per-day chart, top categories,
+  streak, overdue now, notes, trend vs previous week. `/stats` + week navigation; the weekly digest uses the same numbers.
+- **Export** (`services/account.py`): JSON, CSV zip (4 tables, UTF-8 BOM for Excel, spreadsheet formula injection neutralised),
+  iCalendar `.ics` (RFC 5545 escaping and 75-octet line folding, TZID times, RRULE for recurring reminders, alarms).
+- **Delete all my data**: shows counts (and a warning about shared lists), asks for confirmation, deletes the user row
+  (DB cascade), unlinks the author from items in other people's lists, removes FSM state. Committed immediately.
+- **Admin panel** `/admin` (`handlers/admin.py`, `services/admin.py`): Overview, Features, System, Errors.
+  Only `ADMIN_IDS`; non-admins get no admin response. Aggregated anonymous data only.
+- **Monitoring**: daily usage counters (`metrics` table, upsert, no user ids); error log (`error_events`: class + place only,
+  capped at ~1000 rows) filled by the bot middleware and the worker; worker heartbeat (`heartbeats`).
+- **Demo mode** (`services/demo.py`): `DEMO_MODE=true` caps limits (AI 10/day, 50 records, 5 lists, 30 s voice),
+  `/demo` seeds a localized sample week (replaces data after confirmation), worker erases accounts older than
+  `DEMO_TTL_HOURS` (checked every 10 min), banner in /start and /help, `/demo` in the command menu.
+- **Worker** now runs reminders + digests + demo cleanup + heartbeat in one loop (`worker/runner.py`).
+- Migration `0003_digests_metrics.py`: new user columns (existing users get 08:00 / 21:00 / weekly on), 3 new tables.
+- Fixed a stage 1 parser bug: «кожен понеділок», «кожен місяць» were not recognised as recurring.
+
+### Verified (how)
+- `pytest`: **206 passed** (was 169). New: `tests/test_stage3.py` (22 tests) and Russian cases in `tests/test_parser.py`.
+  - Digest schedule: daily/weekly/off, strictly-after rule, **DST** (08:00 stays 08:00 across 29 March), time-zone change.
+  - Digest worker: content of morning/evening/weekly messages, sent once (no duplicate on next tick), quiet hours postpone,
+    inactive user skipped, late digest skipped, turned off after scheduling, blocked user, empty digest not sent.
+  - Statistics: exact numbers for a constructed week (created 5, completed 3, planned 3/1, per-day, streak 3, trend ↑2),
+    navigation buttons.
+  - Export: JSON content and isolation from another user; CSV zip names, BOM, formula neutralised, multiline notes;
+    ICS line length ≤ 75 octets, CRLF, escaping, all-day/timed/RRULE/VALARM, done tasks excluded.
+  - Delete: only the user's data is removed; other user's list and FSM state survive; `added_by` unlinked; metric counted.
+  - Bot flows through the real dispatcher: `/stats`, digest settings (invalid time ignored), three exports as documents,
+    delete with confirmation, `/start` after deletion; `/admin` refused for a non-admin, four screens for the admin,
+    no task text on any admin screen; worker heartbeat → "worker ok" and stale after 10 min.
+  - Error middleware stores class + place only (the message text is not stored); user still gets a friendly reply.
+  - Demo: limits capped, `/demo` off when disabled, seed in uk/en/ru, replace without duplicates, banner, TTL purge
+    (only old accounts, throttled, never when demo mode is off).
+  - Migration: `alembic upgrade head` → `alembic check` (models match) → `downgrade base` on SQLite.
+- Two real bugs were found by these tests and fixed: a time like `07:00` cannot be in callback data (`:` is the separator),
+  and `expire_all()` in demo seeding broke async loading.
+- Coverage: 87 % overall; new services 95–100 %.
+- `ruff check`: clean.
+
+### NOT verified yet (honest list)
+- Nothing from stage 3 was tried in a **real Telegram client** or on **PostgreSQL** yet (no Docker/token on this machine).
+  The PostgreSQL branch of the metrics upsert (`ON CONFLICT DO UPDATE`) and `FOR UPDATE SKIP LOCKED` for digests run only on PostgreSQL.
+  To verify: `docs/SETUP_UK.md` step 5 (tests on PostgreSQL) and checks 25–33.
+- The `.ics` file was checked against RFC 5545 rules in tests but **not imported** into Google/Apple Calendar yet (check 29).
+- Russian texts were written by me, not proof-read by a native speaker.
+
+### Known limitations / decisions
+- Digest times are chosen from preset buttons (06–10 and 18–22). Free time input can be added later if needed.
+- The weekly report reuses the evening time (19:00 if the evening summary is off).
+- Statistics show at most 12 weeks back. "Reminders sent" is a global counter only, not per user (by design, no per-user tracking).
+- The ICS uses `TZID=<IANA name>` without a `VTIMEZONE` block. Google, Apple and Outlook resolve IANA names; strict validators may warn.
+- Deleting an account deletes lists the user owns for all members (they are warned in the confirmation).
+- Demo cleanup erases the whole account (not only the sample data) after the TTL — that is what a public demo needs.
+- The admin panel shows the error class and place, not stack traces; stack traces are in the container logs.
+
+### Next steps
+1. User: run the manual checks 25–33 (and the still pending checks 1–24) after `docker compose up -d --build`.
+2. Stage 4: Telegram Mini App.
 
 ## Stage 2 — 2026-12-07
 
@@ -177,6 +246,6 @@
 2. Run the test suite against PostgreSQL and go through the manual Telegram checklist.
 3. Stage 2 is done; see above.
 
-## Next steps (after stage 2)
-1. User: optionally add an API key (step 3b in `docs/SETUP_UK.md`) and run checks 16–24. Set a spending limit in the provider console first.
-2. Stage 3: digests, weekly statistics, admin panel, export, delete-all, demo mode.
+## Next steps (after stage 3)
+1. User: Docker + token + PostgreSQL, then manual checks 1–33 from `docs/SETUP_UK.md` (AI checks 16–24 need an API key).
+2. Stage 4: Telegram Mini App.

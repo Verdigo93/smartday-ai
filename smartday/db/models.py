@@ -25,6 +25,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
+from sqlalchemy import true as sa_true
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -74,6 +75,14 @@ class User(Base):
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # user blocked the bot
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow)
     last_active_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+    # Digests (local wall-clock times; NULL = turned off) and their next fire moments in UTC
+    morning_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True, default=dt.time(8, 0))
+    evening_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True, default=dt.time(21, 0))
+    weekly_digest: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    next_morning_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    next_evening_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    next_weekly_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
 
 
 class Task(Base):
@@ -203,3 +212,35 @@ class AiUsage(Base):
     day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
     requests: Mapped[int] = mapped_column(Integer, default=0)
     limit_notified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Metric(Base):
+    """Anonymous daily counters for the admin panel (no user ids, no content)."""
+
+    __tablename__ = "metrics"
+
+    day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ErrorEvent(Base):
+    """An unexpected error: where and what type. Never the message text or user data."""
+
+    __tablename__ = "error_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+    source: Mapped[str] = mapped_column(String(16))  # bot | worker
+    kind: Mapped[str] = mapped_column(String(80))  # exception class name
+    place: Mapped[str] = mapped_column(String(80))  # handler / step name
+
+
+class Heartbeat(Base):
+    """Latest status reported by a background process (e.g. the worker)."""
+
+    __tablename__ = "heartbeats"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)

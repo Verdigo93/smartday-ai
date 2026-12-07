@@ -37,6 +37,7 @@ from smartday.config import Settings
 from smartday.db.models import Reminder, User
 from smartday.i18n import Translator, esc
 from smartday.parsing.recurrence import to_local, to_utc
+from smartday.services import metrics
 from smartday.services.reminders import compute_next
 from smartday.services.users import in_quiet_hours, quiet_end_after
 from smartday.worker.sender import RateLimiter, SendResult, deliver
@@ -138,6 +139,7 @@ class ReminderScheduler:
                 return
             if result is SendResult.OK:
                 stats.sent += 1
+                await metrics.incr(session, metrics.REMINDER_SENT, now=now)
                 rem.last_sent_at = now
                 rem.send_attempts = 0
                 rem.locked_until = None
@@ -157,6 +159,7 @@ class ReminderScheduler:
                 if rem.send_attempts >= MAX_ATTEMPTS:
                     rem.status, rem.locked_until = "paused", None
                     stats.errors.append(f"reminder {rem_id}: gave up after {MAX_ATTEMPTS} attempts")
+                    await metrics.record_error(session, "worker", "ReminderGaveUp", "reminder:send")
                 # otherwise keep the lease: it expires and the reminder is retried
 
     async def tick(self, now: dt.datetime | None = None) -> TickStats:
@@ -170,6 +173,8 @@ class ReminderScheduler:
             except Exception as e:  # never let one bad row stop the queue
                 log.exception("failed to process reminder %s", rid)
                 stats.errors.append(f"reminder {rid}: {type(e).__name__}")
+                async with self.sessionmaker() as session, session.begin():
+                    await metrics.record_error(session, "worker", type(e).__name__, "reminder:process")
         self.last_tick, self.last_stats = now, stats
         if stats.claimed:
             log.info(

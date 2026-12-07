@@ -26,7 +26,7 @@ from smartday.bot.callbacks import QuickCb, TaskCb, VoiceCb
 from smartday.config import Settings
 from smartday.db.models import ListItem, Note, Reminder, Task
 from smartday.parsing.recurrence import local_now
-from tests.conftest import BotHarness, create_user
+from tests.conftest import BotHarness, create_user, detach_routers
 from tests.fake_telegram import buttons, find_button, make_bot
 
 ALICE, BOB = 501, 502
@@ -286,11 +286,7 @@ class FakeTranscriber:
 @pytest.fixture
 def ai(sessionmaker, settings):  # type: ignore[no-untyped-def]
     from smartday.bot import app
-    from smartday.bot.handlers import calendar, common, lists, notes, quick, reminders, tasks
-    from smartday.bot.handlers import settings as settings_handlers
-
-    for r in (common, settings_handlers, tasks, reminders, calendar, lists, notes, quick):
-        r.router._parent_router = None  # noqa: SLF001
+    detach_routers()
     provider, transcriber = FakeProvider(), FakeTranscriber("Нагадай завтра о 10 подзвонити клієнту")
     s = settings.model_copy(update={"ai_daily_limit": 5, "voice_max_seconds": 60})
     dp = app.build_dispatcher(sessionmaker, s, ai_provider=provider, transcriber=transcriber)
@@ -529,11 +525,7 @@ async def test_voice_limits_and_errors(ai: BotHarness, monkeypatch: pytest.Monke
 
 async def test_voice_disabled(sessionmaker, settings) -> None:  # type: ignore[no-untyped-def]
     from smartday.bot import app
-    from smartday.bot.handlers import calendar, common, lists, notes, quick, reminders, tasks
-    from smartday.bot.handlers import settings as settings_handlers
-
-    for r in (common, settings_handlers, tasks, reminders, calendar, lists, notes, quick):
-        r.router._parent_router = None  # noqa: SLF001
+    detach_routers()
     dp = app.build_dispatcher(sessionmaker, settings, ai_provider=None, transcriber=None)
     bot, fake = make_bot()
     h = BotHarness(dp, bot, fake)

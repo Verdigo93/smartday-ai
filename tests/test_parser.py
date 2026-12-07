@@ -136,3 +136,47 @@ def test_invalid_dates_are_not_parsed(text: str) -> None:
     # 31.02 / 32.13 must never produce an impossible date
     if r.when is not None:
         assert r.when.date() != dt.date(2026, 2, 31)
+
+
+# ---------------------------------------------------------------- Russian (stage 3)
+@pytest.mark.parametrize(
+    ("text", "title", "when"),
+    [
+        ("завтра в 10 позвонить клиенту", "Позвонить клиенту", D(2026, 12, 8, 10)),
+        ("Напомни в пятницу вечером забрать посылку", "Забрать посылку", D(2026, 12, 11, 19)),
+        ("через 2 часа выключить духовку", "Выключить духовку", D(2026, 12, 7, 13, 20)),
+        ("послезавтра в 18:30 тренировка", "Тренировка", D(2026, 12, 9, 18, 30)),
+        ("сегодня в 20:00 позвонить маме", "Позвонить маме", D(2026, 12, 7, 20)),
+        ("в пятницу в 18 часов встреча", "Встреча", D(2026, 12, 11, 18)),
+    ],
+)
+def test_russian_dates(text: str, title: str, when: dt.datetime) -> None:
+    r = parse(text, NOW)
+    assert (r.text, r.when) == (title, when)
+
+
+@pytest.mark.parametrize(
+    ("text", "freq", "extra"),
+    [
+        ("каждый понедельник в 9 планёрка", "WEEKLY", {"BYDAY": "MO"}),
+        ("по вторникам и четвергам в 19 английский", "WEEKLY", {"BYDAY": "TU,TH"}),
+        ("каждый день в 8 таблетки", "DAILY", {}),
+        ("каждый месяц 15 числа аренда", "MONTHLY", {"BYMONTHDAY": "15"}),
+        ("кожен понеділок о 9 планерка", "WEEKLY", {"BYDAY": "MO"}),  # stage 1 bug: «кожен» was not matched
+        ("кожен місяць 1 числа оренда", "MONTHLY", {"BYMONTHDAY": "1"}),
+    ],
+)
+def test_russian_and_fixed_ukrainian_recurrence(text: str, freq: str, extra: dict[str, str]) -> None:
+    r = parse(text, NOW)
+    assert r.rrule is not None
+    parts = rule_parts(r.rrule)
+    assert parts["FREQ"] == freq and all(parts[k] == v for k, v in extra.items())
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["купить молоко в 2 магазинах", "в 2 магазинах купить хлеб завтра", "завтра в 5 комнатах убрать"],
+)
+def test_russian_counts_are_not_times(text: str) -> None:
+    r = parse(text, NOW)
+    assert not r.has_time and r.ambiguous_alt is None

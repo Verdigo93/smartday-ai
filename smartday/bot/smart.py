@@ -23,7 +23,7 @@ from smartday.services.errors import InvalidInput
 from smartday.services.reminders import ReminderService
 from smartday.services.tasks import TaskService
 
-REMINDER_PREFIXES = ("нагадай", "нагадайте", "нагадування", "remind", "reminder")
+REMINDER_PREFIXES = ("нагадай", "нагадайте", "нагадування", "напомни", "напомните", "напоминание", "remind", "reminder")
 
 
 @dataclass

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from smartday.ai.providers import AIProvider, make_provider
 from smartday.ai.speech import Transcriber, make_transcriber
 from smartday.bot.fsm_storage import DbStorage
-from smartday.bot.handlers import calendar, common, lists, notes, quick, reminders, tasks
+from smartday.bot.handlers import admin, calendar, common, insights, lists, notes, quick, reminders, tasks
 from smartday.bot.handlers import settings as settings_handlers
 from smartday.bot.middlewares import DbSessionMiddleware, ErrorReplyMiddleware, RateLimitMiddleware
 from smartday.config import Settings, get_settings
@@ -26,18 +26,28 @@ log = logging.getLogger(__name__)
 COMMANDS = {
     "uk": [
         ("menu", "Головне меню"), ("today", "Мій день"), ("tasks", "Завдання"), ("reminders", "Нагадування"),
-        ("lists", "Списки"), ("notes", "Нотатки"), ("settings", "Налаштування"), ("undo", "Скасувати останню дію"),
-        ("help", "Довідка"),
+        ("lists", "Списки"), ("notes", "Нотатки"), ("stats", "Статистика тижня"), ("settings", "Налаштування"),
+        ("export", "Мої дані: експорт і видалення"), ("undo", "Скасувати останню дію"), ("help", "Довідка"),
     ],
     "en": [
         ("menu", "Main menu"), ("today", "My day"), ("tasks", "Tasks"), ("reminders", "Reminders"),
-        ("lists", "Lists"), ("notes", "Notes"), ("settings", "Settings"), ("undo", "Undo last action"),
-        ("help", "Help"),
+        ("lists", "Lists"), ("notes", "Notes"), ("stats", "Weekly statistics"), ("settings", "Settings"),
+        ("export", "My data: export and delete"), ("undo", "Undo last action"), ("help", "Help"),
+    ],
+    "ru": [
+        ("menu", "Главное меню"), ("today", "Мой день"), ("tasks", "Задачи"), ("reminders", "Напоминания"),
+        ("lists", "Списки"), ("notes", "Заметки"), ("stats", "Статистика недели"), ("settings", "Настройки"),
+        ("export", "Мои данные: экспорт и удаление"), ("undo", "Отменить последнее действие"), ("help", "Справка"),
     ],
 }
+DEMO_COMMAND = {"uk": "Заповнити демо-даними", "en": "Fill with demo data", "ru": "Заполнить демо-данными"}
 
 
 _FROM_SETTINGS: object = object()
+# order matters: specific routers first, free-text catch-all (quick) last
+HANDLER_MODULES = (
+    admin, common, settings_handlers, insights, tasks, reminders, calendar, lists, notes, quick,
+)
 
 
 def build_dispatcher(
@@ -57,13 +67,9 @@ def build_dispatcher(
         "on" if dp["transcriber"] else "off",
     )
     dp.update.outer_middleware(RateLimitMiddleware(settings.rate_limit_per_minute))
-    dp.update.outer_middleware(ErrorReplyMiddleware())
+    dp.update.outer_middleware(ErrorReplyMiddleware(sessionmaker))
     dp.update.outer_middleware(DbSessionMiddleware(sessionmaker))
-    # order matters: specific routers first, free-text catch-all last
-    dp.include_routers(
-        common.router, settings_handlers.router, tasks.router, reminders.router,
-        calendar.router, lists.router, notes.router, quick.router,
-    )
+    dp.include_routers(*(m.router for m in HANDLER_MODULES))
     return dp
 
 
@@ -71,10 +77,12 @@ def make_bot(token: str) -> Bot:
     return Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True))
 
 
-async def set_commands(bot: Bot) -> None:
+async def set_commands(bot: Bot, demo_mode: bool = False) -> None:
+    """Per-language command menus. /admin is intentionally not listed."""
     for lang, cmds in COMMANDS.items():
+        items = [("demo", DEMO_COMMAND[lang]), *cmds] if demo_mode else cmds
         await bot.set_my_commands(
-            [BotCommand(command=c, description=d) for c, d in cmds],
+            [BotCommand(command=c, description=d) for c, d in items],
             language_code=None if lang == "en" else lang,
         )
 
@@ -88,7 +96,7 @@ async def main() -> None:
     sessionmaker = make_sessionmaker(engine)
     bot = make_bot(settings.bot_token)
     dp = build_dispatcher(sessionmaker, settings)
-    await set_commands(bot)
+    await set_commands(bot, settings.demo_mode)
     log.info("bot started")
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

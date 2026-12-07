@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from smartday.config import get_settings
 from smartday.db.models import Note, User
 from smartday.repositories import NoteRepository
-from smartday.services import undo
+from smartday.services import metrics, undo
 from smartday.services.errors import InvalidInput, LimitExceeded, NotFound
 
 MAX_NOTE = 4000
@@ -29,6 +29,7 @@ class NoteService:
             raise LimitExceeded()
         note = await self.repo.add(Note(user_id=self.user.id, text=text))
         await undo.record(self.session, self.user.id, "note_created", [undo.op_delete(note)])
+        await metrics.incr(self.session, metrics.NOTE_CREATED)
         return note
 
     async def get(self, note_id: int) -> Note:

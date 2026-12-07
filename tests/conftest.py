@@ -61,16 +61,20 @@ def settings() -> Settings:
     return Settings(bot_token="123456:TEST-token-for-tests", rate_limit_per_minute=1000, send_global_per_second=1000, send_per_chat_interval=0)
 
 
+def detach_routers() -> None:
+    """Module-level routers can only be attached to one dispatcher: detach before re-use."""
+    from smartday.bot import app
+
+    for m in app.HANDLER_MODULES:
+        m.router._parent_router = None  # noqa: SLF001
+
+
 @pytest.fixture
 def bot_env(sessionmaker: async_sessionmaker[AsyncSession], settings: Settings):  # type: ignore[no-untyped-def]
     """A real Dispatcher wired to the fake Telegram session."""
     from smartday.bot import app
-    from smartday.bot.handlers import calendar, common, lists, notes, quick, reminders, tasks
-    from smartday.bot.handlers import settings as settings_handlers
 
-    # module-level routers can only be attached once: detach before re-use
-    for r in (common, settings_handlers, tasks, reminders, calendar, lists, notes, quick):
-        r.router._parent_router = None  # noqa: SLF001
+    detach_routers()
     dp: Dispatcher = app.build_dispatcher(sessionmaker, settings)
     bot, fake = make_bot()
     return dp, bot, fake

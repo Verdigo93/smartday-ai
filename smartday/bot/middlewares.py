@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from smartday.bot.fsm_storage import current_session
 from smartday.db.models import Reminder
 from smartday.i18n import Translator, t
+from smartday.services import metrics
 from smartday.services import users as user_service
 from smartday.services.errors import DomainError
 
@@ -64,8 +65,31 @@ class RateLimitMiddleware(BaseMiddleware):
         return await handler(event, data)
 
 
+def event_place(event: TelegramObject) -> str:
+    """Where an error happened, without any user text: command name or callback prefix."""
+    inner = event.event if isinstance(event, Update) else event
+    if isinstance(inner, CallbackQuery):
+        prefix = (inner.data or "").split(":", 2)
+        return "button:" + ":".join(p for p in prefix[:2] if p.isascii() and p.replace("_", "").isalnum())
+    if isinstance(inner, Message):
+        if inner.voice:
+            return "message:voice"
+        text = inner.text or ""
+        if text.startswith("/"):
+            cmd = text[1:].split()[0].split("@")[0] if len(text) > 1 else ""
+            return "command:" + (cmd[:24] if cmd.isascii() and cmd.replace("_", "").isalnum() else "?")
+        return "message:text" if text else "message:other"
+    return type(inner).__name__
+
+
 class ErrorReplyMiddleware(BaseMiddleware):
-    """Users see a clear message, never a crash. Logs contain no message text."""
+    """Users see a clear message, never a crash. Logs contain no message text.
+
+    Unexpected errors are also stored (class name + place only) for the admin panel.
+    """
+
+    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession] | None = None) -> None:
+        self.sessionmaker = sessionmaker
 
     async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         try:
@@ -74,8 +98,18 @@ class ErrorReplyMiddleware(BaseMiddleware):
             await self._reply(event, data, t(self._lang(event, data), e.key, **e.params))
         except Exception as e:
             log.exception("unhandled error in handler (%s)", type(e).__name__)
+            await self._record(type(e).__name__, event_place(event))
             await self._reply(event, data, t(self._lang(event, data), "err.generic"))
         return None
+
+    async def _record(self, kind: str, place: str) -> None:
+        if self.sessionmaker is None:
+            return
+        try:
+            async with self.sessionmaker() as session, session.begin():
+                await metrics.record_error(session, "bot", kind, place)
+        except Exception:
+            log.warning("could not record the error event")
 
     @staticmethod
     def _lang(event: TelegramObject, data: dict[str, Any]) -> str:

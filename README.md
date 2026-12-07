@@ -3,11 +3,11 @@
 **Your life. Organized smarter.**
 
 SmartDay AI is a personal assistant for Telegram. It keeps your tasks, reminders,
-shopping lists and notes in one chat. You write to it in plain Ukrainian or
-English, for example “tomorrow at 10 call my client”, and it sorts the message
-into the right place.
+shopping lists and notes in one chat. You write to it in plain Ukrainian,
+English or Russian, for example “tomorrow at 10 call my client”, and it sorts
+the message into the right place.
 
-> Status: **Stage 2 of 6 — AI and voice messages**. See [PROGRESS.md](PROGRESS.md).
+> Status: **Stage 3 of 6 — digests, statistics, data export, admin panel, demo mode**. See [PROGRESS.md](PROGRESS.md).
 
 ## Features (stage 1)
 
@@ -23,7 +23,7 @@ into the right place.
 - **Quiet hours**: reminders that fall in the night window are held until it ends.
 - **Time zones**: pick a common zone or type an IANA name or UTC offset. Reminders keep their local time when the clocks change.
 - `/undo` reverts your last action. It works for tasks, reminders, notes and lists.
-- **Interface**: Ukrainian and English. An inline calendar and time picker help you set dates. Buttons edit the current message instead of sending new ones, so the chat stays clean.
+- **Interface**: Ukrainian, English and Russian (since stage 3). An inline calendar and time picker help you set dates. Buttons edit the current message instead of sending new ones, so the chat stays clean.
 
 ## AI assistant (stage 2)
 
@@ -83,12 +83,45 @@ and used about 1.5 GB of RAM. By that ratio a 30-second voice note would take a 
 This is an estimate and has not been measured here. Choose it if privacy matters more than an extra
 ~1.5–2 GB of RAM and a larger Docker image.
 
+## Digests, statistics and your data (stage 3)
+
+- **Morning plan** (default 08:00): today's tasks, overdue tasks and today's reminders.
+- **Evening summary** (default 21:00): what got done, what is left, how much is planned for tomorrow.
+- **Weekly report** on Sunday at the evening time: created vs completed, completion of planned tasks,
+  streak of productive days, a per-day chart, top categories and the trend against the previous week.
+- `/stats` shows the same weekly statistics on demand, with ◀️ ▶️ navigation through past weeks.
+- Digest times are set in ⚙️ Settings → 🌅 Digests. A digest with no content is not sent.
+  Quiet hours postpone a digest to the end of the quiet period. Users inactive for 14+ days get no digests.
+- `/export` (⚙️ Settings → 📦 My data) sends a copy of the user's own data as **JSON**, **CSV** (zip of 4 tables,
+  opens in Excel / Google Sheets) or **iCalendar `.ics`** (dated tasks and reminders, recurring ones keep their rule).
+- **Delete all my data**: the bot shows exactly what will be deleted, asks for confirmation and then erases the account.
+
+## Admin panel (stage 3)
+
+`/admin` works only for Telegram ids listed in `ADMIN_IDS`; for everyone else the command does not exist.
+It shows **aggregated, anonymous figures only**: there is no screen that opens a user's tasks, notes or messages.
+
+| Screen | Shows |
+|---|---|
+| 📈 Overview | users total, active in 24 h / 7 days, new users, blocked the bot; number of tasks, reminders, notes, lists |
+| 🧩 Features | daily counters for today / 7 days: tasks, reminders, notes, list items, AI requests, AI fallbacks, voice, reminders and digests sent, exports, deletions |
+| 🩺 System | database ping, AI and voice provider status (key present or not), worker heartbeat, reminder queue (overdue, oldest delay, next hour, paused), digests due |
+| 🐞 Errors | last 24 h grouped by error class and place (`command:stats`, `button:t`, `reminder:process`) — never the message text |
+
+## Demo mode (stage 3)
+
+For a public demo bot set `DEMO_MODE=true`:
+- `/demo` fills the account with a realistic sample week in the user's language (tasks — some already done — reminders, notes, a shopping list);
+- stricter limits apply automatically: `DEMO_AI_DAILY_LIMIT` (default 10 AI requests a day), `DEMO_MAX_RECORDS` (default 50 per type), 5 lists, 30 s voice;
+- every demo account is erased `DEMO_TTL_HOURS` (default 24) after it was created; `/start` begins again;
+- `/start` and `/help` show a banner explaining this.
+
 ## Architecture
 
 ```
 Telegram ──► bot (aiogram 3) ──► services ──► repositories ──► PostgreSQL
                   ▲                                                │
-                  └──────── worker (reminder scheduler) ◄──────────┘
+                  └── worker (reminders, digests, demo cleanup) ◄──┘
 ```
 
 | Layer | Path | Responsibility |
@@ -99,7 +132,8 @@ Telegram ──► bot (aiogram 3) ──► services ──► repositories ─
 | Repositories | `smartday/repositories/` | Every query is bound to the current user id |
 | AI | `smartday/ai/` | Providers, strict action schema, prompt, daily quota, speech-to-text |
 | Parsing | `smartday/parsing/` | Date parser (UA/EN), RFC 5545 recurrence, DST-safe conversion |
-| Worker | `smartday/worker/` | Delivers reminders from the database |
+| Reports | `smartday/bot/reports.py` | Digest and statistics rendering |
+| Worker | `smartday/worker/` | Reminders, digests, demo cleanup, heartbeat for the admin panel |
 
 **Reliable reminders.** The worker polls the database every 20 seconds. It claims due rows with
 `SELECT … FOR UPDATE SKIP LOCKED` plus a short lease, delivers them, then advances recurring rules.
@@ -108,7 +142,12 @@ Telegram ──► bot (aiogram 3) ──► services ──► repositories ─
 - A failed send is retried after the lease expires. If a reminder fails 5 times it is paused.
 - Sending respects Telegram's broadcast limits: at most ~25 messages/s overall and 1 message/s per chat. The worker honours `RetryAfter` (HTTP 429).
 
+**Digests are sent at most once.** The worker moves `next_*_at` to the next occurrence in the same transaction
+that claims the user (`FOR UPDATE SKIP LOCKED`), before sending. A crash can lose one digest but never duplicates it.
+Reminders use the opposite policy (at least once), because a lost reminder is worse than a repeated one.
+
 **Privacy.** Logs contain ids and error types only, never the text of messages, tasks or notes.
+Usage metrics are daily counters without user ids; the error log stores the error class and place only.
 
 **No Redis is needed.** Dialog state (FSM) is stored in PostgreSQL in the same transaction as the data change.
 

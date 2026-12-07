@@ -25,6 +25,7 @@ from smartday.bot.handlers.lists import add_to_list
 from smartday.config import Settings
 from smartday.db.models import User
 from smartday.i18n import Translator, esc
+from smartday.services import metrics
 from smartday.services.lists import ListService
 from smartday.services.notes import NoteService
 
@@ -164,6 +165,7 @@ async def voice(
     if not await quota.try_consume(session, user, settings.ai_daily_limit):
         await message.answer(tr("ai.limit_voice"))
         return
+    await metrics.incr(session, metrics.VOICE)
     if message.voice:
         filename = "voice.ogg"
     elif message.video_note:

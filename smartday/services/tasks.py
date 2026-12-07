@@ -11,7 +11,7 @@ from smartday.config import get_settings
 from smartday.db.models import Reminder, Task, User
 from smartday.parsing.recurrence import to_utc
 from smartday.repositories import ReminderRepository, TaskRepository
-from smartday.services import undo
+from smartday.services import metrics, undo
 from smartday.services.errors import InvalidInput, LimitExceeded, NotFound
 from smartday.services.reminders import ReminderService, clean_text
 
@@ -57,6 +57,7 @@ class TaskService:
                 title, due_local, task_id=task.id, now=now, record_undo=False
             )
         await undo.record(self.session, self.user.id, "task_created", [undo.op_delete(task)])
+        await metrics.incr(self.session, metrics.TASK_CREATED, now=now)
         return task
 
     async def get(self, task_id: int) -> Task:

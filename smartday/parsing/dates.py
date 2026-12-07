@@ -1,4 +1,4 @@
-"""Rule-based natural-language date/time parser for Ukrainian and English.
+"""Rule-based natural-language date/time parser for Ukrainian, English and Russian.
 
 Works fully offline (no AI). It extracts a date, a time and/or a recurrence
 from free text and returns the remaining text as the task/reminder title:
@@ -164,7 +164,7 @@ def _extract_recurrence(st: _State) -> None:
 
     # specific weekdays: "кожного понеділка", "щопонеділка", "по понеділках і середах", "every monday"
     for pat in (
-        rf"\b(?:кожн(?:ого|ий|ій|у|ен|е)\s+|що\s*|по\s+)({wd_list})\b",
+        rf"\b(?:(?:кожн(?:ого|ий|ій|у|е)|кожен)\s+|що\s*|по\s+)({wd_list})\b",
         rf"\b(?:every|each)\s+({wd_list})\b",
         rf"\b(?:on\s+)?((?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s"
         rf"(?:{sep}(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s)*)\b",
@@ -178,7 +178,7 @@ def _extract_recurrence(st: _State) -> None:
 
     # monthly on a given day
     monthly_day = (
-        rf"\b(?:кожного|щомісяця|щомісячно)\s+(?:місяця\s+)?(?P<d>{_ORD_UA})(?:\s+(?:числа|число|дня))?"
+        rf"\b(?:кожного|щомісяця|щомісячно|(?:кожен|кожний)\s+місяць)\s+(?:місяця\s+)?(?P<d>{_ORD_UA})(?:\s+(?:числа|число|дня))?"
         rf"(?:\s+(?:кожного\s+)?місяця)?",
         rf"\b(?P<d>{_ORD_UA})\s+(?:числа|дня)\s+(?:кожного|щомісяця)(?:\s+місяця)?",
         r"\b(?:в|у)?\s*(?P<d>останній)\s+день\s+(?:кожного\s+)?місяця",
@@ -215,8 +215,8 @@ def _extract_recurrence(st: _State) -> None:
         (r"\b(?:по\s+буднях|в\s+будні|щобудня|every\s+weekday|on\s+weekdays|weekdays)\b", RuleSpec("WEEKLY", byday=WEEKDAY_CODES[:5])),
         (r"\b(?:по\s+вихідних|щовихідних|every\s+weekend|on\s+weekends)\b", RuleSpec("WEEKLY", byday=("SA", "SU"))),
         (r"\b(?:щодня|щоденно|кожного\s+дня|кожен\s+день|кожний\s+день|every\s*day|daily)\b", RuleSpec("DAILY")),
-        (r"\b(?:щотижня|щотижнево|кожного\s+тижня|кожен\s+тиждень|every\s+week|weekly)\b", RuleSpec("WEEKLY")),
-        (r"\b(?:щомісяця|щомісячно|кожного\s+місяця|кожен\s+місяць|every\s+month|monthly)\b", RuleSpec("MONTHLY")),
+        (r"\b(?:щотижня|щотижнево|кожного\s+тижня|(?:кожен|кожний|кожну)\s+(?:тиждень|тижні)|every\s+week|weekly)\b", RuleSpec("WEEKLY")),
+        (r"\b(?:щомісяця|щомісячно|кожного\s+місяця|(?:кожен|кожний)\s+місяць|every\s+month|monthly)\b", RuleSpec("MONTHLY")),
         (r"\b(?:щороку|щорічно|кожного\s+року|кожен\s+рік|every\s+year|yearly|annually)\b", RuleSpec("YEARLY")),
     )
     for pat, spec in simple:
@@ -299,11 +299,11 @@ def _extract_time_prefixed(st: _State) -> None:
             return
     quals = "|".join(_TIME_QUAL)
     m = _search(
-        rf"\b(?:о|об)\s+(?P<h>\d{{1,2}})(?:[:.](?P<m>\d{{2}}))?(?:\s*год(?:ин[іи])?\.?)?(?:\s+(?P<q>{quals}))?(?=\W|$)",
+        rf"\b(?:о|об)\s+(?P<h>\d{{1,2}})(?:[:.](?P<m>\d{{2}}))?(?:\s*год(?:ин[іиу]?)?\.?)?(?:\s+(?P<q>{quals}))?(?=\W|$)",
         st,
     ) or _search(
-        rf"\b(?:в|у)\s+(?P<h>\d{{1,2}})(?:(?::(?P<m>\d{{2}}))(?:\s*год(?:ин[іи])?\.?)?(?:\s+(?P<q>{quals}))?"
-        rf"|\s*год(?:ин[іи])?\.?(?:\s+(?P<q2>{quals}))?|\s+(?P<q3>{quals}))(?=\W|$)",
+        rf"\b(?:в|у)\s+(?P<h>\d{{1,2}})(?:(?::(?P<m>\d{{2}}))(?:\s*год(?:ин[іиу]?)?\.?)?(?:\s+(?P<q>{quals}))?"
+        rf"|\s*год(?:ин[іиу]?)?\.?(?:\s+(?P<q2>{quals}))?|\s+(?P<q3>{quals}))(?=\W|$)",
         st,
     ) or _search(r"\bat\s+(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?(?:\s*o'?clock)?(?=\W|$)", st)
     if not m:
@@ -418,11 +418,13 @@ def _extract_time_loose(st: _State) -> None:
 
 
 _LEAD = re.compile(
-    r"^(?:(?:будь\s+ласка|please)[,\s]+)?(?:нагадай(?:те)?(?:\s+мені)?|нагадування|remind\s+me|reminder)?"
-    r"[\s,:-]*(?:що\s+треба|що\s+потрібно|про\s+те,?\s+що|щоб|що|про|to|that|about)?\s+",
+    r"^(?:(?:будь\s+ласка|пожалуйста|please)[,\s]+)?"
+    r"(?:нагадай(?:те)?(?:\s+мені)?|нагадування|напомни(?:те)?(?:\s+мне)?|напоминание|remind\s+me|reminder)?"
+    r"[\s,:-]*(?:що\s+треба|що\s+потрібно|про\s+те,?\s+що|щоб|що|про|что\s+нужно|что\s+надо|чтобы|что|о|об"
+    r"|to|that|about)?\s+",
     re.IGNORECASE,
 )
-_EDGE_WORDS = {"о", "об", "в", "у", "на", "at", "on", "the", "of", "і", "та", "and", "по", "for", "-", "—", ","}
+_EDGE_WORDS = {"о", "об", "в", "во", "у", "на", "at", "on", "the", "of", "і", "и", "та", "and", "по", "for", "-", "—", ","}
 
 
 def _clean_text(original: str, mask: list[bool]) -> str:
@@ -440,10 +442,104 @@ def _clean_text(original: str, mask: list[bool]) -> str:
     return kept[:1].upper() + kept[1:] if kept else kept
 
 
+# ------------------------------------------------------------------ Russian
+# Russian date words are mapped to their Ukrainian equivalents before parsing, so every
+# rule above works for Russian too. The title keeps the user's original words: the cut
+# mask is mapped back from the translated string to the original one (see ``parse``).
+_RU_WORDS: dict[str, str] = {
+    # relative days and units
+    "сегодня": "сьогодні", "послезавтра": "післязавтра",
+    "минут": "хвилин", "минуты": "хвилини", "минуту": "хвилину", "мин": "хв",
+    "час": "годину", "часа": "години", "часов": "годин", "полчаса": "півгодини", "полтора": "півтори",
+    "дней": "днів",
+    "неделю": "тиждень", "недели": "тижні", "недель": "тижнів", "неделе": "тижні",
+    "месяц": "місяць", "месяца": "місяця", "месяцев": "місяців", "месяце": "місяці",
+    # parts of day and time qualifiers
+    "утром": "вранці", "днем": "вдень", "вечером": "ввечері", "ночью": "вночі", "полдень": "опівдні",
+    "утра": "ранку", "вечера": "вечора", "ночи": "ночі",
+    # weekdays
+    "понедельник": "понеділок", "понедельника": "понеділка", "понедельникам": "понеділках",
+    "вторник": "вівторок", "вторника": "вівторка", "вторникам": "вівторках",
+    "среда": "середа", "среду": "середу", "среды": "середи", "средам": "середах",
+    "четвергам": "четвергах",
+    "пятница": "п'ятниця", "пятницу": "п'ятницю", "пятницы": "п'ятниці", "пятницам": "п'ятницях",
+    "суббота": "субота", "субботу": "суботу", "субботы": "суботи", "субботам": "суботах",
+    "воскресенье": "неділя", "воскресенья": "неділі", "воскресеньям": "неділях",
+    # recurrence
+    "каждый": "кожний", "каждую": "кожну", "каждое": "кожне", "каждого": "кожного", "каждой": "кожного",
+    "каждые": "кожні", "ежедневно": "щодня", "еженедельно": "щотижня", "ежемесячно": "щомісяця",
+    "ежегодно": "щороку", "будням": "буднях", "будни": "будні", "выходным": "вихідних",
+    "выходных": "вихідних", "выходные": "вихідні", "и": "і",
+    "следующей": "наступному", "следующую": "наступну", "следующий": "наступний", "следующего": "наступного",
+    "последний": "останній", "последнего": "останнього",
+    "первого": "першого", "второго": "другого", "третьего": "третього", "шестого": "шостого", "седьмого": "сьомого",
+    # months (genitive)
+    "января": "січня", "февраля": "лютого", "марта": "березня", "апреля": "квітня", "мая": "травня",
+    "июня": "червня", "июля": "липня", "августа": "серпня", "сентября": "вересня", "октября": "жовтня",
+    "ноября": "листопада", "декабря": "грудня",
+    # reminder wording
+    "напомни": "нагадай", "напомните": "нагадайте", "мне": "мені", "напоминание": "нагадування",
+    "чтобы": "щоб", "что": "що",
+}
+_WORD = re.compile(r"[^\W\d_]+")
+_RU_DATE_CUE = re.compile(
+    r"завтра|сегодня|понедельн|вторн|сред[аыу]|четверг|пятниц|суббот|воскресен|ежедн|еженед|ежемес|кажд|будн|выходн"
+    r"|числа|январ|феврал|марта|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр|недел|\d[./]\d"
+)
+
+
+def _translate_ru(text: str) -> tuple[str, list[tuple[int, int, int, int, bool]]]:
+    """Return the translated text and segments (orig_a, orig_b, new_a, new_b, translated)."""
+    out: list[str] = []
+    segs: list[tuple[int, int, int, int, bool]] = []
+    pos = new = 0
+    # Russian says "в 10" for "at 10". Only applied to text without Ukrainian letters and with a date cue
+    # ("завтра в 10", "в пятницу в 18"), so "купить молоко в 2 магазинах" is not read as 02:00.
+    russian_at = not re.search(r"[іїєґ]", text, re.IGNORECASE) and bool(_RU_DATE_CUE.search(text.lower()))
+    for m in _WORD.finditer(text):
+        word = m.group(0).lower().replace("ё", "е")
+        repl = _RU_WORDS.get(word)
+        if (
+            repl is None and russian_at and word in ("в", "во") and re.match(r"\s+\d", text[m.end():])
+            # "в 2 магазинах", "в 3 комнатах": a count of places (prepositional plural), not a time
+            and not re.match(r"\s+\d+\s+[а-яё]+[ая]х(?![а-яё])", text[m.end():], re.IGNORECASE)
+        ):
+            repl = "о"
+        if repl is None:
+            continue
+        a, b = m.span()
+        if a > pos:
+            out.append(text[pos:a])
+            segs.append((pos, a, new, new + a - pos, False))
+            new += a - pos
+        out.append(repl)
+        segs.append((a, b, new, new + len(repl), True))
+        new += len(repl)
+        pos = b
+    if pos < len(text):
+        out.append(text[pos:])
+        segs.append((pos, len(text), new, new + len(text) - pos, False))
+    return "".join(out), segs
+
+
+def _map_mask(mask: list[bool], segs: list[tuple[int, int, int, int, bool]], size: int) -> list[bool]:
+    orig = [False] * size
+    for a, b, na, nb, translated in segs:
+        if translated:
+            cut = any(mask[na:nb])
+            for i in range(a, b):
+                orig[i] = cut
+        else:
+            orig[a:b] = mask[na:nb]
+    return orig
+
+
 # ------------------------------------------------------------------ main entry
 def parse(text: str, now: dt.datetime) -> ParsedWhen:
     """Parse ``text`` relative to ``now`` (naive local time of the user)."""
     now = now.replace(second=0, microsecond=0, tzinfo=None)
+    original = text
+    text, segs = _translate_ru(text)
     st = _State(low=_norm(text), mask=[False] * len(text))
     if len(st.low) != len(text):  # extremely rare unicode case-folding change
         st.low = text.lower()[: len(text)].ljust(len(text))
@@ -454,7 +550,7 @@ def parse(text: str, now: dt.datetime) -> ParsedWhen:
     _extract_date(st, now)
     _extract_time_loose(st)
 
-    result = ParsedWhen(text=_clean_text(text, st.mask))
+    result = ParsedWhen(text=_clean_text(original, _map_mask(st.mask, segs, len(original))))
 
     if st.exact is not None:
         result.when, result.has_date, result.has_time = st.exact, True, True

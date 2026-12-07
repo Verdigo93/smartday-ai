@@ -65,3 +65,24 @@ class VoiceCb(CallbackData, prefix="v"):
 
 class UndoCb(CallbackData, prefix="u"):
     a: str = "undo"
+
+
+class StatsCb(CallbackData, prefix="w"):
+    off: int = 0  # week offset from the current week (0, -1, -2 ...)
+
+
+class DigCb(CallbackData, prefix="g"):
+    a: str  # open|m|e|w|setm|sete
+    v: str = ""
+
+
+class DataCb(CallbackData, prefix="x"):
+    a: str  # open|json|csv|ics|del|delok
+
+
+class AdminCb(CallbackData, prefix="a"):
+    to: str  # home|usage|system|errors
+
+
+class DemoCb(CallbackData, prefix="d"):
+    a: str  # run

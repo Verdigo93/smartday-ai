@@ -10,15 +10,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from smartday.config import get_settings
 from smartday.db.models import User
 from smartday.parsing.recurrence import is_valid_timezone
+from smartday.services import digests
 from smartday.services.errors import InvalidInput
 
-LANGUAGES = ("uk", "en")
+LANGUAGES = ("uk", "en", "ru")
 
 
 def pick_language(telegram_code: str | None) -> str:
     code = (telegram_code or "").lower()
     if code.startswith("uk"):
         return "uk"
+    if code.startswith(("ru", "be", "kk")):
+        return "ru"
     if code:
         return "en"
     return get_settings().default_language
@@ -70,6 +73,7 @@ def set_timezone(user: User, tz: str) -> None:
     if not is_valid_timezone(tz):
         raise InvalidInput("err.timezone")
     user.timezone = tz
+    digests.reschedule(user)  # digest times are local wall-clock times
 
 
 def set_quiet_hours(user: User, start: dt.time | None, end: dt.time | None) -> None:

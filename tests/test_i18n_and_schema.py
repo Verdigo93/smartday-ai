@@ -19,16 +19,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_locales_have_same_keys() -> None:
-    assert set(LOCALES["uk"]) == set(LOCALES["en"])
+    assert set(LOCALES) == {"uk", "en", "ru"}
+    for lang in ("uk", "ru"):
+        assert set(LOCALES[lang]) == set(LOCALES["en"]), lang
 
 
 def test_placeholders_match() -> None:
     fmt = string.Formatter()
-    for key, uk in LOCALES["uk"].items():
-        en = LOCALES["en"][key]
-        if isinstance(uk, str):
-            names = lambda s: {f for _, f, _, _ in fmt.parse(s) if f}  # noqa: E731
-            assert names(uk) == names(en), key
+    names = lambda s: {f for _, f, _, _ in fmt.parse(s) if f}  # noqa: E731
+    for lang in ("uk", "ru"):
+        for key, value in LOCALES[lang].items():
+            en = LOCALES["en"][key]
+            if isinstance(value, str):
+                assert names(value) == names(en), (lang, key)
+            else:
+                assert len(value) == len(en), (lang, key)
 
 
 def test_every_used_key_exists() -> None:
@@ -43,10 +48,14 @@ def test_every_used_key_exists() -> None:
 def test_menu_labels_unique_across_languages() -> None:
     from smartday.bot.keyboards import MENU_SECTIONS, menu_text_to_section
 
-    assert len(menu_text_to_section()) == len(MENU_SECTIONS) * len(LOCALES)
+    mapping = menu_text_to_section()
+    # a label may be shared by languages ("🛒 Списки" in uk and ru) but must always mean the same section
+    for lang in LOCALES:
+        for section in MENU_SECTIONS:
+            assert mapping[LOCALES[lang][f"menu.{section}"]] == section
 
 
-@pytest.mark.parametrize("lang", ["uk", "en"])
+@pytest.mark.parametrize("lang", ["uk", "en", "ru"])
 def test_rule_descriptions(lang: str) -> None:
     tr = Translator(lang)
     start = dt.datetime(2026, 1, 1, 9)

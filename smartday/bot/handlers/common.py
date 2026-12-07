@@ -10,6 +10,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from smartday.config import Settings
 from smartday.bot import keyboards as K
 from smartday.bot import views
 from smartday.bot.callbacks import CalCb, Nav, UndoCb
@@ -60,10 +61,15 @@ async def _join(message: Message, bot: Bot, session: AsyncSession, user: User, t
 
 
 @router.message(CommandStart())
-async def start(message: Message, command: CommandObject, bot: Bot, session: AsyncSession, user: User, tr: Translator, state: FSMContext) -> None:
+async def start(
+    message: Message, command: CommandObject, bot: Bot, session: AsyncSession, user: User, tr: Translator,
+    state: FSMContext, settings: Settings,
+) -> None:
     await state.clear()
     if command.args and command.args.startswith("join_"):
         await _join(message, bot, session, user, tr, command.args[5:])
+    if settings.demo_mode:
+        await message.answer(tr("demo.banner", hours=settings.demo_ttl_hours))
     if not user.onboarded:
         await message.answer(t(user.language, "onb.welcome"), reply_markup=K.languages(back=False))
         return
@@ -78,8 +84,10 @@ async def menu_cmd(message: Message, tr: Translator, state: FSMContext) -> None:
 
 
 @router.message(Command("help"))
-async def help_cmd(message: Message, tr: Translator) -> None:
+async def help_cmd(message: Message, tr: Translator, settings: Settings) -> None:
     await message.answer(tr("help"), reply_markup=K.main_menu(tr))
+    if settings.demo_mode:
+        await message.answer(tr("demo.banner", hours=settings.demo_ttl_hours))
 
 
 @router.message(Command("cancel"))

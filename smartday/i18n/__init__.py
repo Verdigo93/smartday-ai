@@ -1,4 +1,4 @@
-"""Tiny dictionary-based localisation (uk / en) plus date formatting helpers."""
+"""Tiny dictionary-based localisation (uk / en / ru) plus date formatting helpers."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import datetime as dt
 import html
 from typing import Any
 
-from smartday.i18n import en, uk
+from smartday.i18n import en, ru, uk
 from smartday.parsing.recurrence import rule_monthday, rule_parts, rule_time
 
-LOCALES: dict[str, dict[str, Any]] = {"uk": uk.TEXTS, "en": en.TEXTS}
+LOCALES: dict[str, dict[str, Any]] = {"uk": uk.TEXTS, "en": en.TEXTS, "ru": ru.TEXTS}
 
 
 def t(lang: str, key: str, /, **params: Any) -> str:
@@ -38,7 +38,7 @@ class Translator:
             if d == today + dt.timedelta(days=1):
                 return self("day.tomorrow")
         month = self.word("months_gen", d.month - 1)
-        text = f"{d.day} {month}" if self.lang == "uk" else f"{month} {d.day}"
+        text = f"{month} {d.day}" if self.lang == "en" else f"{d.day} {month}"
         if today is not None and d.year != today.year:
             text += f" {d.year}"
         if weekday:

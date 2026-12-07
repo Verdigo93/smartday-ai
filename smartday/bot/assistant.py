@@ -35,6 +35,7 @@ from smartday.config import Settings
 from smartday.db.models import Reminder, Task, User, UserList
 from smartday.i18n import Translator, esc
 from smartday.parsing.recurrence import RuleSpec, build_rule, local_now, next_occurrence
+from smartday.services import metrics
 from smartday.services.errors import DomainError
 from smartday.services.lists import ListService
 from smartday.services.notes import NoteService
@@ -87,6 +88,7 @@ async def handle_text(
         plan = await provider.plan(turn)
     except AIError as e:
         log.warning("AI unavailable, using offline parser: %s", e)  # reason only, never the text
+        await metrics.incr(session, metrics.AI_FALLBACK, now=now)
         await _offline(message, session, user, tr, state, raw, now)
         return
 
