@@ -395,3 +395,12 @@ video, recorded on the author's PC, and the code is published on GitHub (with th
   no server-side refusal fallback, so it is called without that beta (the code already did this).
 - New test `test_default_claude_model_is_haiku`; the Haiku request-shape test is stricter. 236 tests pass, ruff clean.
 - Not verified: a real call to the Anthropic API (needs an API key; manual checks 16–24).
+
+### First run on the author's PC (2026-12-07)
+- Docker Desktop + PostgreSQL 17: `migrate`, `bot`, `worker`, `api` start cleanly; the bot connects to real Telegram.
+- Mini App opened in real Telegram through a Cloudflare quick tunnel (`WEBAPP_URL`): the author confirmed it works.
+- Full test suite on PostgreSQL: 234 passed, 1 skipped, 1 failed. The failure was a race in the test helper,
+  not in the bot: parallel onboarding read the last button of *any* chat and cleared the shared call log. On SQLite
+  the updates ran one at a time, so it never showed. Fixed with per-chat `last_markup(chat_id)`; `test_bot_flows.py`
+  passes 3/3 runs on PostgreSQL and on SQLite.
+- The author's account filled with the demo week (12 tasks, 3 reminders, 3 notes, 1 list) for the demo video.

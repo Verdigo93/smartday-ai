@@ -14,11 +14,13 @@ from tests.fake_telegram import buttons, find_button
 ALICE, BOB, EVE = 101, 202, 303
 
 
-async def onboard(h: BotHarness, uid: int, lang: str = "uk") -> None:
+async def onboard(h: BotHarness, uid: int, lang: str = "uk", clear: bool = True) -> None:
+    # buttons are looked up in this user's own chat, so several users can be onboarded at the same time
     await h.send(uid, "/start", lang=lang)
-    await h.press(uid, find_button(h.fake.last_markup(), "Українська" if lang == "uk" else "English"))
-    await h.press(uid, find_button(h.fake.last_markup(), "Kyiv"))
-    h.fake.clear()
+    await h.press(uid, find_button(h.fake.last_markup(uid), "Українська" if lang == "uk" else "English"))
+    await h.press(uid, find_button(h.fake.last_markup(uid), "Kyiv"))
+    if clear:  # clearing is shared by all chats, so parallel callers must not do it
+        h.fake.clear()
 
 
 async def count(h: BotHarness, model, **where) -> int:  # type: ignore[no-untyped-def]
@@ -262,7 +264,7 @@ async def test_parallel_users(harness: BotHarness) -> None:
     import asyncio
 
     users = list(range(500, 520))
-    await asyncio.gather(*(onboard(harness, u) for u in users))
+    await asyncio.gather(*(onboard(harness, u, clear=False) for u in users))
     await asyncio.gather(*(harness.send(u, f"завтра о 9 справа {u}") for u in users))
     for u in users:
         assert await count(harness, Task, user_id=u) == 1

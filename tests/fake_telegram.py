@@ -76,9 +76,9 @@ class FakeSession(BaseSession):
     def last_text(self) -> str:
         return self.texts()[-1]
 
-    def last_markup(self) -> Any:
+    def last_markup(self, chat_id: int | None = None) -> Any:
         for c in reversed(self.calls):
-            if isinstance(c, (SendMessage, EditMessageText)):
+            if isinstance(c, (SendMessage, EditMessageText)) and (chat_id is None or int(c.chat_id or 0) == chat_id):
                 return c.reply_markup
         return None
 
