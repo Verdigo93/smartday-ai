@@ -6,7 +6,7 @@ Stage 5 · 2026-12-07 · Python 3.12.10, Windows 10, SQLite test database.
 
 | Check | Result |
 |---|---|
-| Python tests (`pytest`) | **235 passed**, 0 failed, ~60 s |
+| Python tests (`pytest`) | **236 passed**, 0 failed, ~60 s |
 | Mini App tests (`vitest`) | **13 passed** |
 | Type check (`tsc --strict`) and lint (`ruff`) | clean |
 | Coverage, lines | **89.5 %** |
@@ -37,7 +37,7 @@ Anthropic and OpenAI (tests use an in-memory Telegram API and fake AI providers,
 | File | Tests | Focus |
 |---|---|---|
 | `test_parser.py` | 67 | "tomorrow at 10", "every Monday", UA / EN / RU wording, DST, month ends |
-| `test_ai.py` | 51 | strict action schema, fallback to basic mode, daily quota, voice limits, no SDK calls |
+| `test_ai.py` | 52 | strict action schema, fallback to basic mode, daily quota, voice limits, no SDK calls |
 | `test_stage3.py` | 22 | digests at most once, statistics, export JSON / CSV / ICS, delete-all, admin, demo |
 | `test_bot_flows.py` | 19 | the real aiogram dispatcher: onboarding, menus, undo, shared lists, isolation |
 | `test_services.py` | 18 | limits, validation, per-user isolation of every query |

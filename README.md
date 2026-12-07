@@ -7,7 +7,7 @@ shopping lists and notes in one chat. You write to it in plain Ukrainian,
 English or Russian, for example “tomorrow at 10 call my client”, and it sorts
 the message into the right place.
 
-> Status: **Stage 5 of 6 — testing and optimisation**: 235 + 13 tests, 87 % coverage,
+> Status: **Stage 5 of 6 — testing and optimisation**: 236 + 13 tests, 87 % coverage,
 > load-tested with 300 simultaneous users ([report](docs/TESTING.md)). See [PROGRESS.md](PROGRESS.md).
 
 ## Features (stage 1)
@@ -70,8 +70,8 @@ text ──► daily quota ──► provider (structured output, strict JSON sc
 
 **Cost control.** `AI_DAILY_LIMIT` (default 30) caps AI requests per user per local day, and a voice message
 counts as one request. Once the cap is reached, the bot tells the user once and switches to basic mode
-until the next day. To compare costs, `claude-haiku-5-5` costs $0.10 / $0.50 per 1M input/output tokens
-and `claude-opus-5-5` costs $4 / $20 (Anthropic list prices, 2026-11).
+until the next day. The default model is `claude-haiku-5-5`: $0.10 / $0.50 per 1M input/output tokens
+(prompts up to 100K tokens). `claude-opus-5-5` costs $4 / $20 (Anthropic list prices, 2026-11).
 
 **Voice messages.** Set `VOICE_PROVIDER=openai` to transcribe voice notes with the OpenAI
 transcription API (`gpt-transcribe` by default). Telegram's OGG/Opus format is accepted as is.

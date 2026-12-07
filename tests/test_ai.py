@@ -165,6 +165,15 @@ def _claude_msg(text: str, stop: str = "end_turn") -> Any:
 GOOD = plan(act("show_tasks"))
 
 
+def test_default_claude_model_is_haiku(monkeypatch: pytest.MonkeyPatch) -> None:
+    from smartday.config import Settings
+
+    for var in ("CLAUDE_MODEL", "CLAUDE_EFFORT"):
+        monkeypatch.delenv(var, raising=False)
+    s = Settings(_env_file=None, bot_token="1:x")  # type: ignore[call-arg]
+    assert s.claude_model == "claude-haiku-5-5" and s.claude_effort == "low"
+
+
 async def test_claude_request_shape_and_fallback() -> None:
     p, rec = _claude("claude-opus-5-5", _claude_msg(GOOD))
     result = await p.plan("turn")
@@ -179,7 +188,10 @@ async def test_claude_request_shape_and_fallback() -> None:
 
     p2, rec2 = _claude("claude-haiku-5-5", _claude_msg(GOOD))
     await p2.plan("turn")
-    assert "fallbacks" not in rec2.calls[0]
+    kw2 = rec2.calls[0]
+    assert "fallbacks" not in kw2 and "betas" not in kw2
+    assert kw2["model"] == "claude-haiku-5-5" and kw2["output_config"]["effort"] == "low"
+    assert kw2["output_config"]["format"]["type"] == "json_schema" and "thinking" not in kw2
 
 
 @pytest.mark.parametrize("msg", [_claude_msg(GOOD, "refusal"), _claude_msg(GOOD, "max_tokens"), _claude_msg("{oops"),

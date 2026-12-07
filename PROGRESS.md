@@ -340,3 +340,11 @@
 1. Stage 6: portfolio materials and deployment guide (agreed: no paid server for now; demo by video + GitHub).
 2. At the very end, together with the user: Docker + token + PostgreSQL, manual checks 1–44 from `docs/SETUP_UK.md`
    (AI checks 16–24 need an API key; Mini App checks 34–43 need an HTTPS tunnel; 44 = load test on PostgreSQL).
+
+### Change after stage 5 (2026-12-07): default AI model → Claude Haiku 5.5
+- `CLAUDE_MODEL` now defaults to `claude-haiku-5-5` (was `claude-opus-5-5`): $0.10 / $0.50 per 1M tokens instead of
+  $4 / $20. Intent parsing is a short, structured task, so the cheaper model fits. Opus stays one `.env` line away.
+- Request shape checked against the Anthropic docs: Haiku 5.5 accepts `effort: low` and JSON-schema output; it has
+  no server-side refusal fallback, so it is called without that beta (the code already did this).
+- New test `test_default_claude_model_is_haiku`; the Haiku request-shape test is stricter. 236 tests pass, ruff clean.
+- Not verified: a real call to the Anthropic API (needs an API key; manual checks 16–24).

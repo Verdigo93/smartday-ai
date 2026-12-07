@@ -41,6 +41,7 @@ def _validated(raw: str, provider: str) -> Plan:
 
 # ------------------------------------------------------------------ Claude (Anthropic)
 # Models that accept the server-side refusal fallback (see Anthropic docs, "refusals and fallback").
+# Claude Haiku 5.5 (the default) has none, so it is called without the beta.
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1", "claude-sonnet-5-5"}
 
 

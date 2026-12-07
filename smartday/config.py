@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # AI (stage 2). "none" = basic mode with the offline parser only.
     ai_provider: Literal["none", "claude", "openai"] = "none"
     anthropic_api_key: SecretStr = SecretStr("")
-    claude_model: str = "claude-opus-5-5"
+    claude_model: str = "claude-haiku-5-5"  # fast and cheap; enough for intent parsing
     claude_effort: Literal["low", "medium", "high"] = "low"
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-6.2-astra"

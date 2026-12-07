@@ -34,7 +34,7 @@ Docker Desktop безкоштовний для особистого викори
 **Варіант А — Claude (Anthropic):**
 1. Зареєструйтеся на https://platform.claude.com, поповніть баланс і створіть API-ключ.
 2. У `.env` впишіть `AI_PROVIDER=claude` і `ANTHROPIC_API_KEY=ваш_ключ`.
-3. Щоб заощадити, поставте `CLAUDE_MODEL=claude-haiku-5-5` — він у ~40 разів дешевший за `claude-opus-5-5`.
+3. За замовчуванням стоїть швидка й дешева модель `claude-haiku-5-5`. Потужніша `claude-opus-5-5` (`CLAUDE_MODEL=claude-opus-5-5`) коштує приблизно в 40 разів дорожче — для цього бота вона не потрібна.
 
 **Варіант Б — OpenAI:** у `.env` впишіть `AI_PROVIDER=openai` і `OPENAI_API_KEY=ваш_ключ`.
 
