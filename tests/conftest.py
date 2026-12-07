@@ -56,6 +56,12 @@ async def create_user(session: AsyncSession, user_id: int, tz: str = "Europe/Kyi
     return user
 
 
+@pytest.fixture(autouse=True)
+def _ignore_local_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must not depend on the developer's own .env (bot token, WEBAPP_URL, admin ids...)."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(bot_token="123456:TEST-token-for-tests", rate_limit_per_minute=1000, send_global_per_second=1000, send_per_chat_interval=0)
