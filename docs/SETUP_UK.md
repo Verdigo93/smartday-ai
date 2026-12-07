@@ -3,7 +3,9 @@
 ## Крок 1. Встановіть Docker Desktop (один раз)
 
 1. Відкрийте https://www.docker.com/products/docker-desktop/ і натисніть **Download for Windows**.
-2. Запустіть інсталятор. Якщо він запитає про **WSL 2** — залиште галочку увімкненою.
+2. Запустіть інсталятор і оберіть **All-users installation** з **WSL 2** (без «Allow Windows Containers»),
+   підтвердьте запит адміністратора. Варіант «Per-user» не може сам увімкнути компонент Windows
+   «Virtual Machine Platform» і на чистому комп'ютері закінчується помилкою «One prerequisite is not fulfilled».
 3. Перезавантажте комп'ютер, коли інсталятор попросить.
 4. Запустіть Docker Desktop і дочекайтеся зеленого статусу **Engine running** унизу ліворуч.
    - Якщо Docker пише, що віртуалізація вимкнена: у BIOS увімкніть **Intel VT-x / Virtualization Technology**.

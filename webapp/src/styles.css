@@ -276,8 +276,8 @@ h1, h2, h3, p { margin: 0; }
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   height: calc(var(--tabbar-h) + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
-  background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: saturate(180%) blur(18px);
-  -webkit-backdrop-filter: saturate(180%) blur(18px); border-top: 1px solid var(--sep);
+  background: var(--card);
+  border-top: 1px solid var(--sep);
 }
 .tabbar button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;

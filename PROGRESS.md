@@ -9,7 +9,54 @@
 | 3 | Digests, weekly stats, export (JSON/CSV/ICS), delete-all, admin panel, demo mode, Russian language | ✅ Code + automated tests · ⏳ Telegram/PostgreSQL checks pending |
 | 4 | Telegram Mini App: dashboard, tasks, calendar, stats, lists; initData auth; Telegram themes | ✅ Code + automated tests + browser check · ⏳ check inside real Telegram pending (needs HTTPS tunnel) |
 | 5 | Testing & optimisation: coverage report, load test (300 users), 4 performance fixes | ✅ Done on SQLite · ⏳ load test on PostgreSQL pending (needs Docker) |
-| 6 | Deployment & portfolio materials | not started |
+| 6 | Deployment guide & portfolio materials | ✅ Done (docs, logo, screenshots) · ⏳ demo video to be recorded by the author; publishing to GitHub needs the author's go-ahead |
+
+## Stage 6 — 2026-12-07
+
+Portfolio materials and the deployment guide. By agreement there is no paid server: the bot is demonstrated on
+video, recorded on the author's PC, and the code is published on GitHub (with the author's approval).
+
+### Done
+- **README** reworked as a showcase: wordmark, a 5-screen showcase image, "at a glance", light/dark screenshot
+  table, links to all docs. Stage labels removed from headings; the license section names the author.
+- **Logo and brand** (`docs/BRAND.md`):
+  - `docs/assets/logo.svg`: a sunrise whose sun is a check mark;
+  - `docs/assets/wordmark.svg`: follows the viewer's dark mode;
+  - `docs/assets/avatar-640.png`: the bot's profile picture;
+  - colours and typography.
+- **Screenshots** (`docs/screenshots/`, 10 files, `docs/assets/showcase.png`):
+  - real renders of the Mini App on the built-in demo data at 390×844 @2x, with Telegram's default light and dark
+    themes;
+  - made with headless Edge through the DevTools protocol.
+  - The script lives outside the repo; it is a one-off tool.
+- **Deployment guide** (`docs/DEPLOYMENT.md`):
+  - A: own PC with a tunnel; B: an Ubuntu VPS with Caddy HTTPS;
+  - backups and restore, updates, monitoring, scaling rules (one polling bot, many workers), a security checklist.
+- **Case study** (`docs/CASE_STUDY.md`): problem, solution, engineering decisions, measured results, honest limits.
+- **Upwork kit** (`docs/portfolio/UPWORK.md`):
+  - the portfolio entry fields;
+  - three cover-letter templates (reminders, AI bot, Mini App);
+  - rules against claiming experience that isn't real.
+- **Demo video script** (`docs/portfolio/VIDEO_SCRIPT.md`):
+  - 10 scenes, ~85 s, with captions and an optional voice-over;
+  - a 30 s vertical cut;
+  - a privacy checklist before publishing.
+- **Ukrainian versions:** `docs/uk/README.md`, `CASE_STUDY.md`, `VIDEO_SCRIPT.md`, `UPWORK.md` (how to use the kit).
+- **Mini App fix found while taking screenshots:**
+  - The tab bar was 86 % opaque. Where `backdrop-filter` blur is unavailable, the text underneath showed through.
+  - It is now fully opaque (`webapp/src/styles.css`).
+- `docs/SETUP_UK.md` step 1: Windows needs Docker Desktop's **All-users** installation (found by the author:
+  per-user mode cannot turn on "Virtual Machine Platform").
+
+### Checks
+- All relative links and anchors in README, PROGRESS and `docs/**` resolve (script check, 0 problems).
+- `vitest` 13 passed; Mini App rebuilt. Python code is unchanged since the last commit (236 passed).
+
+### Not done / open decisions
+- The demo video has to be recorded by the author once the bot runs on his PC (needs Docker, a token, an API key
+  and a tunnel). After that, add the YouTube link to README, CASE_STUDY and the Upwork entry.
+- GitHub publication: not done. Before it, decide whether `docs/portfolio/` stays public.
+- The deployment guide has not been run on a real VPS.
 
 ## Stage 5 — 2026-12-07
 
@@ -336,10 +383,10 @@
 2. Run the test suite against PostgreSQL and go through the manual Telegram checklist.
 3. Stage 2 is done; see above.
 
-## Next steps (after stage 5)
-1. Stage 6: portfolio materials and deployment guide (agreed: no paid server for now; demo by video + GitHub).
-2. At the very end, together with the user: Docker + token + PostgreSQL, manual checks 1–44 from `docs/SETUP_UK.md`
+## Next steps (after stage 6)
+1. At the very end, together with the user: Docker + token + PostgreSQL, manual checks 1–44 from `docs/SETUP_UK.md`
    (AI checks 16–24 need an API key; Mini App checks 34–43 need an HTTPS tunnel; 44 = load test on PostgreSQL).
+2. Record the demo video (`docs/uk/VIDEO_SCRIPT.md`), then publish to GitHub with the author's approval.
 
 ### Change after stage 5 (2026-12-07): default AI model → Claude Haiku 5.5
 - `CLAUDE_MODEL` now defaults to `claude-haiku-5-5` (was `claude-opus-5-5`): $0.10 / $0.50 per 1M tokens instead of

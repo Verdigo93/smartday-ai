@@ -1,16 +1,45 @@
-# SmartDay AI
+<p align="center">
+  <img src="docs/assets/wordmark.svg" alt="SmartDay AI — Your life. Organized smarter." width="560">
+</p>
 
-**Your life. Organized smarter.**
+<p align="center">
+  A Telegram assistant for tasks, reminders, shopping lists and notes.<br>
+  Write in plain language, in the chat or in its built-in Mini App, and it puts every message in the right place.
+</p>
 
-SmartDay AI is a personal assistant for Telegram. It keeps your tasks, reminders,
-shopping lists and notes in one chat. You write to it in plain Ukrainian,
-English or Russian, for example “tomorrow at 10 call my client”, and it sorts
-the message into the right place.
+<p align="center">
+  <img src="docs/assets/showcase.png" alt="SmartDay AI Mini App: Today, Tasks, Calendar (dark), Stats (dark), Shopping list" width="100%">
+</p>
 
-> Status: **Stage 5 of 6 — testing and optimisation**: 236 + 13 tests, 87 % coverage,
-> load-tested with 300 simultaneous users ([report](docs/TESTING.md)). See [PROGRESS.md](PROGRESS.md).
+> **Portfolio project.** The source is public so you can review it. The bot is shown on video rather than kept
+> running on a server. What has and has not been tested is listed in [docs/TESTING.md](docs/TESTING.md) and
+> [PROGRESS.md](PROGRESS.md). 🇺🇦 [Українською](docs/uk/README.md)
 
-## Features (stage 1)
+## At a glance
+
+| | |
+|---|---|
+| **Natural language** | “Remind me tomorrow at 10 to call my client” → a reminder at 10:00. Ukrainian, English, Russian. Works offline with a built-in parser and gets smarter with Claude or OpenAI. |
+| **Voice notes** | Speech-to-text, then the bot shows what it understood and acts only after you confirm. |
+| **Reliable reminders** | Recurring rules (RFC 5545), time zones and daylight-saving changes, quiet hours, snooze buttons. Reminders survive restarts and are never sent twice by parallel workers. |
+| **Mini App** | A React app inside Telegram: today's plan, tasks, calendar, weekly stats, shared lists. Uses the user's Telegram theme (light/dark) and Telegram's signed sign-in. |
+| **Privacy by design** | Every database query is bound to the signed-in user. Logs never contain message text. The admin panel shows only anonymous totals. Users can export (JSON / CSV / iCalendar) or delete all their data. |
+| **Production habits** | PostgreSQL, Alembic migrations, Docker Compose, 236 Python + 13 frontend tests, 87 % branch coverage. A load test with 300 simultaneous users found a bottleneck, it was fixed, and the rerun had 0 errors. |
+
+**Docs:** [Deployment guide](docs/DEPLOYMENT.md) · [Testing & performance](docs/TESTING.md) · [Case study](docs/CASE_STUDY.md) ·
+[Brand & logo](docs/BRAND.md) · [Progress log](PROGRESS.md)
+
+## Screenshots
+
+| Today | Tasks | Calendar | Stats | Shared list |
+|---|---|---|---|---|
+| <img src="docs/screenshots/light_today.png" width="160"> | <img src="docs/screenshots/light_tasks.png" width="160"> | <img src="docs/screenshots/light_calendar.png" width="160"> | <img src="docs/screenshots/light_stats.png" width="160"> | <img src="docs/screenshots/light_lists.png" width="160"> |
+| <img src="docs/screenshots/dark_today.png" width="160"> | <img src="docs/screenshots/dark_tasks.png" width="160"> | <img src="docs/screenshots/dark_calendar.png" width="160"> | <img src="docs/screenshots/dark_stats.png" width="160"> | <img src="docs/screenshots/dark_lists.png" width="160"> |
+
+The screenshots are real renders of `webapp/` on the bot's built-in demo data (`/demo`) at phone size, with the
+default Telegram light and dark themes.
+
+## Features
 
 - **Tasks**: create, edit, complete, delete. Each task has a category, a priority and an optional due date.
 - **Reminders**: one-off or recurring (daily, weekdays, weekly on chosen days, monthly on a given day or the last day, yearly).
@@ -24,9 +53,9 @@ the message into the right place.
 - **Quiet hours**: reminders that fall in the night window are held until it ends.
 - **Time zones**: pick a common zone or type an IANA name or UTC offset. Reminders keep their local time when the clocks change.
 - `/undo` reverts your last action. It works for tasks, reminders, notes and lists.
-- **Interface**: Ukrainian, English and Russian (since stage 3). An inline calendar and time picker help you set dates. Buttons edit the current message instead of sending new ones, so the chat stays clean.
+- **Interface**: Ukrainian, English and Russian. An inline calendar and time picker help you set dates. Buttons edit the current message instead of sending new ones, so the chat stays clean.
 
-## AI assistant (stage 2)
+## AI assistant
 
 With an API key the bot understands free-form requests in Ukrainian and English:
 
@@ -43,7 +72,7 @@ If something is missing or ambiguous ("at 5"), the bot asks a clarifying questio
 remembers the original request for the answer.
 
 **Providers.** `AI_PROVIDER=claude` (Anthropic) or `openai`, chosen in `.env`; the model is
-configurable too. Without a key the bot runs in **basic mode** with the offline parser from stage 1.
+configurable too. Without a key the bot runs in **basic mode** with the built-in offline parser.
 
 **How a request is processed**
 
@@ -84,7 +113,7 @@ and used about 1.5 GB of RAM. By that ratio a 30-second voice note would take a 
 This is an estimate and has not been measured here. Choose it if privacy matters more than an extra
 ~1.5–2 GB of RAM and a larger Docker image.
 
-## Digests, statistics and your data (stage 3)
+## Digests, statistics and your data
 
 - **Morning plan** (default 08:00): today's tasks, overdue tasks and today's reminders.
 - **Evening summary** (default 21:00): what got done, what is left, how much is planned for tomorrow.
@@ -97,7 +126,7 @@ This is an estimate and has not been measured here. Choose it if privacy matters
   opens in Excel / Google Sheets) or **iCalendar `.ics`** (dated tasks and reminders, recurring ones keep their rule).
 - **Delete all my data**: the bot shows exactly what will be deleted, asks for confirmation and then erases the account.
 
-## Admin panel (stage 3)
+## Admin panel
 
 `/admin` works only for Telegram ids listed in `ADMIN_IDS`; for everyone else the command does not exist.
 It shows **aggregated, anonymous figures only**: there is no screen that opens a user's tasks, notes or messages.
@@ -109,7 +138,7 @@ It shows **aggregated, anonymous figures only**: there is no screen that opens a
 | 🩺 System | database ping, AI and voice provider status (key present or not), worker heartbeat, reminder queue (overdue, oldest delay, next hour, paused), digests due |
 | 🐞 Errors | last 24 h grouped by error class and place (`command:stats`, `button:t`, `reminder:process`) — never the message text |
 
-## Demo mode (stage 3)
+## Demo mode
 
 For a public demo bot set `DEMO_MODE=true`:
 - `/demo` fills the account with a realistic sample week in the user's language (tasks — some already done — reminders, notes, a shopping list);
@@ -117,7 +146,7 @@ For a public demo bot set `DEMO_MODE=true`:
 - every demo account is erased `DEMO_TTL_HOURS` (default 24) after it was created; `/start` begins again;
 - `/start` and `/help` show a banner explaining this.
 
-## Mini App (stage 4)
+## Mini App
 
 A web app that opens inside Telegram (button **📱** next to the message field, or `/app`).
 It works with the same data as the chat: a task added in the app is visible in the bot and vice versa.
@@ -205,6 +234,8 @@ React 19 + TypeScript + Vite · Docker Compose · pytest · vitest
 
 ## Quick start (Docker)
 
+Step-by-step for a server or your own PC: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ```bash
 cp .env.example .env        # set BOT_TOKEN and POSTGRES_PASSWORD
 docker compose up -d --build
@@ -232,6 +263,7 @@ The test suite drives the real aiogram dispatcher through an in-memory emulation
 (`tests/fake_telegram.py`). It covers onboarding, reminder buttons, the calendar, shared lists, data isolation,
 DST and month-end edge cases, worker restarts, duplicate protection, flood control and rate limiting.
 
-## License
+## Author and license
 
-All rights reserved (portfolio project).
+Built by **Anatolii (Verdigo93)** with AI pair-programming. Code © 2026, all rights reserved: you may read and
+evaluate it, but reuse needs written permission. Available for similar projects on Upwork.

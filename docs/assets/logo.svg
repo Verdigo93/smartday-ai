@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">SmartDay AI</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b8bff"/>
+      <stop offset="1" stop-color="#1d4fd8"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#f59f0a"/>
+    </linearGradient>
+    <clipPath id="sky"><rect x="0" y="0" width="512" height="330"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- rays -->
+  <g stroke="#ffd166" stroke-width="22" stroke-linecap="round" opacity=".9">
+    <line x1="256" y1="70" x2="256" y2="104"/>
+    <line x1="124" y1="125" x2="148" y2="149"/>
+    <line x1="388" y1="125" x2="364" y2="149"/>
+    <line x1="70" y1="254" x2="104" y2="254"/>
+    <line x1="442" y1="254" x2="408" y2="254"/>
+  </g>
+  <!-- rising sun -->
+  <circle cx="256" cy="300" r="128" fill="url(#sun)" clip-path="url(#sky)"/>
+  <!-- horizon -->
+  <rect x="78" y="326" width="356" height="24" rx="12" fill="#ffffff"/>
+  <!-- the day's first done task -->
+  <path d="M196 262 l42 40 l82 -86" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- two lines of the plan below the horizon -->
+  <rect x="150" y="384" width="212" height="18" rx="9" fill="#ffffff" opacity=".55"/>
+  <rect x="190" y="424" width="132" height="18" rx="9" fill="#ffffff" opacity=".35"/>
+</svg>
