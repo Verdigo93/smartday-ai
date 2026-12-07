@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     voice_model: str = "gpt-transcribe"
     voice_max_seconds: int = 120
 
+    # Telegram Mini App (stage 4). WEBAPP_URL must be HTTPS for Telegram to open it.
+    webapp_url: str = ""
+    webapp_auth_max_age: int = 86400  # seconds an initData signature stays valid
+    api_host: str = "0.0.0.0"
+    api_port: int = 8080
+    api_rate_limit_per_minute: int = 120
+
     # Public demo bot (stage 3): /demo sample data, stricter limits, data wiped after a TTL
     demo_mode: bool = False
     demo_ttl_hours: int = 24
@@ -86,6 +93,14 @@ class Settings(BaseSettings):
             return [int(x) for x in v.replace(";", ",").split(",") if x.strip()]
         if isinstance(v, int):
             return [v]
+        return v
+
+    @field_validator("webapp_url")
+    @classmethod
+    def _https_only(cls, v: str) -> str:
+        v = v.strip()
+        if v and not v.startswith("https://"):
+            raise ValueError("WEBAPP_URL must start with https:// (Telegram opens Mini Apps over HTTPS only)")
         return v
 
 

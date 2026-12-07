@@ -6,7 +6,7 @@ import calendar
 import datetime as dt
 from collections.abc import Sequence
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 
 from smartday.bot.callbacks import (
     AdminCb,
@@ -99,6 +99,11 @@ def inline_menu(tr: Translator) -> InlineKeyboardMarkup:
             [btn(tr("menu.notes"), Nav(to="notes")), btn(tr("menu.set"), Nav(to="set"))],
         ]
     )
+
+
+def webapp(tr: Translator, url: str) -> InlineKeyboardMarkup:
+    """Opens the Mini App; Telegram signs the user's data and passes it to the page."""
+    return kb([[InlineKeyboardButton(text=tr("app.button"), web_app=WebAppInfo(url=url))]])
 
 
 # ------------------------------------------------------------------ reminders

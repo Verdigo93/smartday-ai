@@ -306,4 +306,7 @@ TEXTS = {
     "adm.m.demo_seeded": "Demo fills",
     "adm.m.demo_purged": "Demo accounts purged",
     "adm.tab_home": "📈 Overview", "adm.tab_usage": "🧩 Features", "adm.tab_system": "🩺 System", "adm.tab_errors": "🐞 Errors",
+    "app.button": "📱 App",
+    "app.text": "📱 <b>SmartDay AI app</b>\nTasks, calendar, lists and statistics in a handy window right inside Telegram.",
+    "app.off": "The app is not connected yet: the administrator needs to set WEBAPP_URL.",
 }

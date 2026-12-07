@@ -96,6 +96,15 @@ async def cancel_cmd(message: Message, tr: Translator, state: FSMContext) -> Non
     await message.answer(tr("cancelled"), reply_markup=K.main_menu(tr))
 
 
+@router.message(Command("app"))
+async def app_cmd(message: Message, tr: Translator, settings: Settings, state: FSMContext) -> None:
+    await state.clear()
+    if not settings.webapp_url:
+        await message.answer(tr("app.off"))
+        return
+    await message.answer(tr("app.text"), reply_markup=K.webapp(tr, settings.webapp_url))
+
+
 _COMMANDS = {"today": "day", "tasks": "tasks", "reminders": "rems", "lists": "lists", "notes": "notes", "settings": "set"}
 
 

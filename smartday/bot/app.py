@@ -8,7 +8,7 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonCommands, MenuButtonWebApp, WebAppInfo
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from smartday.ai.providers import AIProvider, make_provider
@@ -40,6 +40,7 @@ COMMANDS = {
         ("export", "Мои данные: экспорт и удаление"), ("undo", "Отменить последнее действие"), ("help", "Справка"),
     ],
 }
+APP_COMMAND = {"uk": "📱 Застосунок", "en": "📱 App", "ru": "📱 Приложение"}
 DEMO_COMMAND = {"uk": "Заповнити демо-даними", "en": "Fill with demo data", "ru": "Заполнить демо-данными"}
 
 
@@ -77,14 +78,24 @@ def make_bot(token: str) -> Bot:
     return Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True))
 
 
-async def set_commands(bot: Bot, demo_mode: bool = False) -> None:
+async def set_commands(bot: Bot, demo_mode: bool = False, webapp: bool = False) -> None:
     """Per-language command menus. /admin is intentionally not listed."""
     for lang, cmds in COMMANDS.items():
-        items = [("demo", DEMO_COMMAND[lang]), *cmds] if demo_mode else cmds
+        items = [*([("app", APP_COMMAND[lang])] if webapp else []), *cmds]
+        if demo_mode:
+            items = [("demo", DEMO_COMMAND[lang]), *items]
         await bot.set_my_commands(
             [BotCommand(command=c, description=d) for c, d in items],
             language_code=None if lang == "en" else lang,
         )
+
+
+async def set_menu_button(bot: Bot, webapp_url: str) -> None:
+    """The button next to the message field opens the Mini App (or the command list without one)."""
+    if webapp_url:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="SmartDay", web_app=WebAppInfo(url=webapp_url)))
+    else:
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
 
 async def main() -> None:
@@ -96,7 +107,8 @@ async def main() -> None:
     sessionmaker = make_sessionmaker(engine)
     bot = make_bot(settings.bot_token)
     dp = build_dispatcher(sessionmaker, settings)
-    await set_commands(bot, settings.demo_mode)
+    await set_commands(bot, settings.demo_mode, webapp=bool(settings.webapp_url))
+    await set_menu_button(bot, settings.webapp_url)
     log.info("bot started")
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

@@ -324,4 +324,7 @@ TEXTS = {
     "adm.m.demo_seeded": "Демо-заповнень",
     "adm.m.demo_purged": "Очищено демо-акаунтів",
     "adm.tab_home": "📈 Огляд", "adm.tab_usage": "🧩 Функції", "adm.tab_system": "🩺 Система", "adm.tab_errors": "🐞 Помилки",
+    "app.button": "📱 Застосунок",
+    "app.text": "📱 <b>SmartDay AI — застосунок</b>\nЗавдання, календар, списки й статистика в зручному вікні прямо в Telegram.",
+    "app.off": "Застосунок ще не підключено: адміністратор має вказати WEBAPP_URL.",
 }

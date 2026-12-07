@@ -7,7 +7,7 @@ shopping lists and notes in one chat. You write to it in plain Ukrainian,
 English or Russian, for example “tomorrow at 10 call my client”, and it sorts
 the message into the right place.
 
-> Status: **Stage 3 of 6 — digests, statistics, data export, admin panel, demo mode**. See [PROGRESS.md](PROGRESS.md).
+> Status: **Stage 4 of 6 — Telegram Mini App**. See [PROGRESS.md](PROGRESS.md).
 
 ## Features (stage 1)
 
@@ -116,17 +116,58 @@ For a public demo bot set `DEMO_MODE=true`:
 - every demo account is erased `DEMO_TTL_HOURS` (default 24) after it was created; `/start` begins again;
 - `/start` and `/help` show a banner explaining this.
 
+## Mini App (stage 4)
+
+A web app that opens inside Telegram (button **📱** next to the message field, or `/app`).
+It works with the same data as the chat: a task added in the app is visible in the bot and vice versa.
+
+| Screen | What it does |
+|---|---|
+| Today | progress ring, overdue tasks, today's plan, upcoming reminders, week chart, streak |
+| Tasks | Active / Today / Done; tap to edit (title, category, priority, date, time, reminder), tick to complete |
+| Calendar | month grid with dots for tasks, completed tasks and reminders (including recurring ones); day details; add a task to a day |
+| Stats | completed / created / planned, trend vs last week, per-day bars, categories, browse previous weeks |
+| Lists | lists you own or share; add several items at once ("milk, bread, eggs"), tick, delete, remove checked |
+
+- **Telegram look:** colours come from the user's Telegram theme (light and dark, updated live), native back button,
+  haptic feedback, safe areas on phones with a notch, animations respect "reduce motion".
+- **Languages:** Ukrainian, English, Russian (the user's bot language).
+- **Sign-in without passwords:** Telegram signs the user data (`initData`); every API request sends it as
+  `Authorization: tma <initData>` and the server checks the HMAC-SHA256 signature with the bot token
+  ([official algorithm](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)),
+  rejects expired (`WEBAPP_AUTH_MAX_AGE`) or altered data, and takes the user id **only** from the signed data.
+  Every query is bound to that id, so a user cannot open someone else's tasks or lists (tested).
+- **API:** FastAPI (`smartday/api/`), the same services as the bot (limits, validation, undo rules), per-user rate limit,
+  no request bodies or URLs in logs, `Cache-Control: no-store`, errors without echoing user input.
+- **Frontend:** React 19 + TypeScript + Vite (`webapp/`), hand-made SVG charts, no UI or chart libraries (≈81 KB gzip).
+
+Telegram opens Mini Apps only over **HTTPS**: set `WEBAPP_URL` to the public address of the `api` service
+(a tunnel for testing, a domain with a certificate in production). Without `WEBAPP_URL` the bot simply has no app button.
+
+**Local development without Telegram:**
+
+```bash
+python -m smartday.api                         # API + built app on http://localhost:8080
+cd webapp && npm install && npm run dev        # or: live-reload frontend on :5173 (proxies /api)
+python -m smartday.api.devlink --user 111 --seed [--dark] [--url http://localhost:5173/]
+```
+
+`devlink` prints a link signed with your `BOT_TOKEN`, exactly like Telegram does, so the real signature check runs.
+
 ## Architecture
 
 ```
-Telegram ──► bot (aiogram 3) ──► services ──► repositories ──► PostgreSQL
-                  ▲                                                │
-                  └── worker (reminders, digests, demo cleanup) ◄──┘
+Telegram chat ──► bot (aiogram 3) ──┐
+                                    ├──► services ──► repositories ──► PostgreSQL
+Mini App (React) ──► api (FastAPI) ─┘                                      │
+                                    worker (reminders, digests, cleanup) ◄─┘
 ```
 
 | Layer | Path | Responsibility |
 |---|---|---|
 | Handlers | `smartday/bot/handlers/` | Telegram I/O only |
+| Mini App API | `smartday/api/` | initData signature check, JSON endpoints, serves `webapp/dist` |
+| Mini App UI | `webapp/src/` | React screens, Telegram theme and native controls |
 | Views / keyboards | `smartday/bot/views.py`, `keyboards.py` | Screens, inline calendar |
 | Services | `smartday/services/` | Business rules, validation, undo |
 | Repositories | `smartday/repositories/` | Every query is bound to the current user id |
@@ -154,17 +195,19 @@ Usage metrics are daily counters without user ids; the error log stores the erro
 ## Tech stack
 
 Python 3.12 · aiogram 3.34 (Bot API 10.5) · SQLAlchemy 2.1 (async) · Alembic · PostgreSQL 17 ·
-python-dateutil (RRULE) · pydantic-settings · Anthropic / OpenAI SDKs (optional) · Docker Compose · pytest
+python-dateutil (RRULE) · pydantic-settings · Anthropic / OpenAI SDKs (optional) · FastAPI + uvicorn ·
+React 19 + TypeScript + Vite · Docker Compose · pytest · vitest
 
 ## Quick start (Docker)
 
 ```bash
 cp .env.example .env        # set BOT_TOKEN and POSTGRES_PASSWORD
 docker compose up -d --build
-docker compose logs -f bot worker
+docker compose logs -f bot worker api
 ```
 
-`migrate` applies database migrations before `bot` and `worker` start.
+`migrate` applies database migrations before `bot`, `worker` and `api` start.
+The Docker image builds the Mini App itself (Node is only needed inside the build).
 
 ## Development
 
@@ -173,6 +216,7 @@ python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\activat
 pip install -r requirements-dev.txt
 pytest --cov                                     # SQLite, no network needed
 TEST_DATABASE_URL=postgresql+asyncpg://smartday:<password>@localhost:5432/smartday_test pytest
+cd webapp && npm install && npm test && npm run build   # Mini App: unit tests, type check, build
 ```
 
 AI tests use fake providers and stub SDK clients, so **no API calls and no costs** are made in tests.

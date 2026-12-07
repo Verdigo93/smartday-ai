@@ -7,9 +7,63 @@
 | 1 | Core version: tasks, reminders, lists, notes, menu, calendar, time zones, UA/EN, date parser, Docker | ✅ Code + automated tests done · ⏳ Telegram & PostgreSQL checks pending (need Docker + token) |
 | 2 | AI (Claude/OpenAI via env), voice messages | ✅ Code + automated tests (fake providers) · ⏳ real API calls not made (no keys) |
 | 3 | Digests, weekly stats, export (JSON/CSV/ICS), delete-all, admin panel, demo mode, Russian language | ✅ Code + automated tests · ⏳ Telegram/PostgreSQL checks pending |
-| 4 | Telegram Mini App | not started |
+| 4 | Telegram Mini App: dashboard, tasks, calendar, stats, lists; initData auth; Telegram themes | ✅ Code + automated tests + browser check · ⏳ check inside real Telegram pending (needs HTTPS tunnel) |
 | 5 | Testing & optimisation | not started |
 | 6 | Deployment & portfolio materials | not started |
+
+## Stage 4 — 2026-12-07
+
+### Done
+- **API** (`smartday/api/`, FastAPI): `/api/me`, `/dashboard`, `/tasks` (list/create/edit/delete),
+  `/calendar?month=`, `/day?date=`, `/stats?offset=`, `/lists` (+ items, toggle, clear checked). Reuses the bot's
+  services, so limits, validation and per-user isolation are the same as in the chat.
+- **Authorization** (`smartday/api/auth.py`): Telegram `initData` HMAC-SHA256 check (official algorithm, constant-time
+  compare), duplicate keys rejected, max length, `auth_date` not older than `WEBAPP_AUTH_MAX_AGE` and not in the future,
+  bots and invalid ids rejected. User id comes only from the signed data. First visit creates the user (language from Telegram).
+- **Protection:** per-user rate limit (`API_RATE_LIMIT_PER_MINUTE`), `nosniff` / `no-referrer` / `no-store` headers,
+  validation errors never echo the input, no access log (URLs contain dates), localized error messages.
+- **Mini App UI** (`webapp/`, React 19 + TypeScript + Vite 8): Today dashboard (progress ring, overdue, plan, reminders,
+  week bars, streak), Tasks (3 filters, editor sheet with category / priority / quick dates / time / reminder),
+  Calendar (month grid with task / done / reminder dots incl. recurring reminders, day view, add to day),
+  Stats (KPIs, trend, per-day bars, categories, previous weeks), Lists (progress, add several items, toggle with
+  optimistic update, delete, remove checked). UA / EN / RU.
+- **Telegram integration:** theme colours from `--tg-theme-*` (light/dark, live `themeChanged`), header/background colour,
+  native BackButton for sheets and list view, haptics, native confirm dialogs, safe-area insets, vertical swipes disabled
+  (Bot API 7.7+), `prefers-reduced-motion`.
+- **Bot:** `/app` command with a `web_app` button, chat menu button "SmartDay" opens the app (`setChatMenuButton`),
+  `/app` in the command menu — all only when `WEBAPP_URL` is set; `WEBAPP_URL` must be `https://`.
+- **Docker:** multi-stage image (Node builds `webapp/dist`, Python serves it), new `api` service on `127.0.0.1:8080`.
+- **Dev helper** `python -m smartday.api.devlink`: prints a link signed with `BOT_TOKEN` (like Telegram does),
+  `--seed` fills demo data, `--dark` uses Telegram's dark theme. No auth bypass exists in the server.
+
+### Verified (how)
+- `pytest`: **223 passed** (17 new in `tests/test_api.py`): signature genuine / tampered / other bot / expired / future /
+  unknown fields; 401 without or with bad auth; user creation; rate limit 429; task lifecycle; clean 422s;
+  409 on limits; **user A gets 404 for user B's tasks, lists and items**; shared list member rights; calendar with
+  recurring reminders, day, dashboard, stats; `/app` with and without `WEBAPP_URL`; menu button + command menu;
+  https-only `WEBAPP_URL`; devlink link passes the real signature check. Coverage 88%. `ruff`: clean.
+- `vitest`: **13 passed** — i18n key parity and placeholders in 3 languages, Monday-first month grid, leap years,
+  month/year borders, API client sends `tma` header and handles errors / 204.
+- `tsc --noEmit` (strict) and `vite build`: OK, bundle 81 KB gzip.
+- **Browser check** (in-app browser, 375×812 phone size, real API on SQLite with demo data, signed link):
+  all 5 screens in Telegram light and dark themes; created a task with date, time and reminder; completed it;
+  opened a list; without a signature the page shows "Open it in Telegram" and the API returns 401.
+  Found and fixed: month name capitalised in the date ("7 Грудня").
+
+### NOT verified yet (honest list)
+- Inside the real Telegram app (iOS / Android / Desktop): needs an HTTPS address (tunnel or server) — checks 34–43.
+  Haptics, native BackButton, confirm dialogs, safe areas and live theme switching are only active there.
+- `docker compose build` with the new Node stage (Docker is not available here).
+- API against PostgreSQL (tests ran on SQLite; the same suite supports `TEST_DATABASE_URL`).
+
+### Known limitations / decisions
+- Notes and reminder creation stay in the chat (as agreed); reminders are read-only in the app.
+- Rate limiting is in memory (one `api` process). Several replicas would need a shared store.
+- Telegram's script caches the theme per browser tab — only matters for the local devlink test.
+
+### Next steps
+1. User: tunnel + manual checks 34–43 from `docs/SETUP_UK.md`.
+2. Stage 5: testing and optimisation.
 
 ## Stage 3 — 2026-12-07
 
@@ -246,6 +300,7 @@
 2. Run the test suite against PostgreSQL and go through the manual Telegram checklist.
 3. Stage 2 is done; see above.
 
-## Next steps (after stage 3)
-1. User: Docker + token + PostgreSQL, then manual checks 1–33 from `docs/SETUP_UK.md` (AI checks 16–24 need an API key).
-2. Stage 4: Telegram Mini App.
+## Next steps (after stage 4)
+1. User: Docker + token + PostgreSQL, then manual checks 1–43 from `docs/SETUP_UK.md`
+   (AI checks 16–24 need an API key; Mini App checks 34–43 need an HTTPS tunnel).
+2. Stage 5: testing and optimisation.

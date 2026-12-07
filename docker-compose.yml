@@ -1,4 +1,4 @@
-# SmartDay AI: PostgreSQL + migrations + bot + reminder worker
+# SmartDay AI: PostgreSQL + migrations + bot + reminder worker + Mini App API
 #   docker compose up -d --build
 name: smartday
 
@@ -46,6 +46,15 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "smartday.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    <<: *app
+    command: ["python", "-m", "smartday.api"]
+    ports:
+      - "127.0.0.1:8080:8080"   # put HTTPS in front (tunnel or reverse proxy); Telegram needs https://
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -10,3 +10,5 @@ htmlcov
 *.db
 docs
 tests
+webapp/node_modules
+webapp/dist
