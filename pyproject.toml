@@ -1,0 +1,36 @@
+[project]
+name = "smartday-ai"
+version = "0.1.0"
+description = "SmartDay AI — personal Telegram assistant for tasks, reminders, lists and notes"
+requires-python = ">=3.12"
+dependencies = [
+    "aiogram==3.34.0",
+    "sqlalchemy[asyncio]==2.1.10",
+    "alembic==1.20.1",
+    "asyncpg==0.32.0",
+    "pydantic-settings>=2.16,<3",
+    "python-dateutil>=4.0,<5",
+    "tzdata>=2026.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "aiosqlite==0.22.1",
+    "pytest>=9.2,<10",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov>=7.1,<8",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["smartday"]
+omit = ["smartday/bot/__main__.py", "smartday/worker/__main__.py"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
