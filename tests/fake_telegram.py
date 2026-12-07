@@ -103,7 +103,10 @@ def tg_user(user_id: int, lang: str = "uk", name: str = "Tester") -> User:
     return User(id=user_id, is_bot=False, first_name=name, language_code=lang)
 
 
-def message_update(bot: Bot, user_id: int, text: str, lang: str = "uk", forward: bool = False, name: str = "Tester") -> Update:
+def message_update(
+    bot: Bot, user_id: int, text: str, lang: str = "uk", forward: bool = False, name: str = "Tester",
+    voice_seconds: int | None = None,
+) -> Update:
     data: dict[str, Any] = {
         "message_id": next(_message_ids),
         "date": dt.datetime.now(dt.UTC),
@@ -114,6 +117,9 @@ def message_update(bot: Bot, user_id: int, text: str, lang: str = "uk", forward:
     if text.startswith("/"):
         cmd = text.split()[0]
         data["entities"] = [{"type": "bot_command", "offset": 0, "length": len(cmd)}]
+    if voice_seconds is not None:  # a voice note instead of text
+        del data["text"]
+        data["voice"] = {"file_id": "voice-file", "file_unique_id": "vu", "duration": voice_seconds, "file_size": 9000}
     if forward:
         data["forward_origin"] = {"type": "hidden_user", "date": dt.datetime.now(dt.UTC), "sender_user_name": "Someone"}
     return Update.model_validate({"update_id": next(_update_ids), "message": data}, context={"bot": bot})

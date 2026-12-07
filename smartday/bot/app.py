@@ -11,6 +11,8 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from smartday.ai.providers import AIProvider, make_provider
+from smartday.ai.speech import Transcriber, make_transcriber
 from smartday.bot.fsm_storage import DbStorage
 from smartday.bot.handlers import calendar, common, lists, notes, quick, reminders, tasks
 from smartday.bot.handlers import settings as settings_handlers
@@ -35,8 +37,25 @@ COMMANDS = {
 }
 
 
-def build_dispatcher(sessionmaker: async_sessionmaker[AsyncSession], settings: Settings) -> Dispatcher:
+_FROM_SETTINGS: object = object()
+
+
+def build_dispatcher(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    ai_provider: AIProvider | None | object = _FROM_SETTINGS,
+    transcriber: Transcriber | None | object = _FROM_SETTINGS,
+) -> Dispatcher:
+    """AI provider and transcriber come from settings unless given explicitly (tests pass fakes)."""
     dp = Dispatcher(storage=DbStorage(sessionmaker))
+    dp["settings"] = settings
+    dp["ai_provider"] = make_provider(settings) if ai_provider is _FROM_SETTINGS else ai_provider
+    dp["transcriber"] = make_transcriber(settings) if transcriber is _FROM_SETTINGS else transcriber
+    log.info(
+        "AI: %s, voice: %s",
+        getattr(dp["ai_provider"], "name", "off (basic mode)"),
+        "on" if dp["transcriber"] else "off",
+    )
     dp.update.outer_middleware(RateLimitMiddleware(settings.rate_limit_per_minute))
     dp.update.outer_middleware(ErrorReplyMiddleware())
     dp.update.outer_middleware(DbSessionMiddleware(sessionmaker))

@@ -29,6 +29,8 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["smartday"]
+# SQLAlchemy async runs code inside greenlets; without this, coverage loses track after each DB await.
+concurrency = ["greenlet", "thread"]
 omit = ["smartday/bot/__main__.py", "smartday/worker/__main__.py"]
 
 [tool.ruff]

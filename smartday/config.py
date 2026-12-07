@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
-from typing import Annotated
+from pydantic import Field, SecretStr, field_validator
 
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -40,6 +40,22 @@ class Settings(BaseSettings):
     max_items_per_list: int = 300
 
     undo_window_minutes: int = 60
+
+    # AI (stage 2). "none" = basic mode with the offline parser only.
+    ai_provider: Literal["none", "claude", "openai"] = "none"
+    anthropic_api_key: SecretStr = SecretStr("")
+    claude_model: str = "claude-opus-5-5"
+    claude_effort: Literal["low", "medium", "high"] = "low"
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = "gpt-6.2-astra"
+    ai_timeout_seconds: float = 30.0
+    # AI requests (text understanding + voice transcription) per user per local day
+    ai_daily_limit: int = 30
+
+    # Voice messages: "openai" (uses OPENAI_API_KEY) or "none"
+    voice_provider: Literal["none", "openai"] = "none"
+    voice_model: str = "gpt-transcribe"
+    voice_max_seconds: int = 120
     log_level: str = "INFO"
 
     @field_validator("admin_ids", mode="before")

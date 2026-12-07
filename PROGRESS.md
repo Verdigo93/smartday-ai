@@ -5,11 +5,88 @@
 | # | Stage | Status |
 |---|---|---|
 | 1 | Core version: tasks, reminders, lists, notes, menu, calendar, time zones, UA/EN, date parser, Docker | ✅ Code + automated tests done · ⏳ Telegram & PostgreSQL checks pending (need Docker + token) |
-| 2 | AI (Claude/OpenAI via env), voice (Whisper) | not started |
+| 2 | AI (Claude/OpenAI via env), voice messages | ✅ Code + automated tests (fake providers) · ⏳ real API calls not made (no keys) |
 | 3 | Morning/evening digests, weekly stats, admin panel, export (JSON/CSV/ICS), delete-all, demo mode | not started |
 | 4 | Telegram Mini App | not started |
 | 5 | Testing & optimisation | not started |
 | 6 | Deployment & portfolio materials | not started |
+
+## Stage 2 — 2026-12-07
+
+### Done
+- `smartday/ai/`:
+  - `schema.py`: the strict action plan. Up to 3 actions, 13 whitelisted intents. A JSON Schema is sent to the provider,
+    and Pydantic re-validates the result (formats, lengths, ranges, required fields per intent, repeat consistency).
+  - `prompt.py`: a static system prompt that the provider can cache. The user turn carries local date/time, time zone and
+    interface language. User text is wrapped in tags, `<`/`>` are neutralised and the length is capped at 1500 characters.
+  - `providers.py`:
+    - `ClaudeProvider`: Anthropic SDK 2.17, structured outputs via `output_config.format` with effort `low`.
+      For models that support it, the server-side refusal fallback is on (`fallbacks="default"`).
+    - `OpenAIProvider`: Responses API with a `json_schema` strict format and `store=false`.
+    - Errors and refusals, truncated output and invalid JSON all raise `AIError`, and the bot then uses the offline parser.
+  - `quota.py`: a per-user, per-local-day request counter (table `ai_usage`, migration `0002_ai_usage.py`).
+    The "limit reached" notice is shown once a day.
+  - `speech.py`: OpenAI transcription (`gpt-transcribe` by default). OGG/Opus is sent as is.
+- `smartday/bot/assistant.py`: executes a plan through the existing user-scoped services.
+  - Complete or delete: searches only the current user's items by keyword stems and shows a card or a choice of up to 5. Nothing changes without a tap.
+  - Clarifying questions keep the original request for 15 minutes and use it once.
+  - Lists: finds the named list by fuzzy match or creates it; "shopping" synonyms map to the default list.
+- Voice handler:
+  - checks duration and size, counts against the quota, downloads and transcribes;
+  - shows the recognised text with **Do it / Note / Cancel**.
+- Settings: `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_EFFORT`, `OPENAI_API_KEY`, `OPENAI_MODEL`,
+  `AI_TIMEOUT_SECONDS`, `AI_DAILY_LIMIT`, `VOICE_PROVIDER`, `VOICE_MODEL`, `VOICE_MAX_SECONDS`. Keys are `SecretStr`.
+- Coverage config: added `concurrency = ["greenlet", "thread"]`. Before this, coverage lost track inside SQLAlchemy
+  greenlets, so the stage 1 coverage numbers for handlers were under-reported.
+
+### Verified (how)
+- `pytest`: **168 passed** (117 from stage 1 + 51 new in `tests/test_ai.py`), total coverage **85%**.
+
+  | Module | Coverage |
+  |---|---|
+  | ai/schema | 98% |
+  | ai/quota, ai/prompt | 100% |
+  | ai/providers | 87% |
+  | bot/assistant | 88% |
+
+- Schema: the 5 prompt examples (the spec's examples) parse. 19 kinds of bad output are rejected (unknown intent,
+  extra field such as `user_id`, impossible date, bad time, too many actions, missing fields, inconsistent repeat…).
+  The JSON Schema obeys the strict-mode rules (all keys required, `additionalProperties: false`, no numeric/length keywords).
+- Provider adapters were tested against stub SDK clients:
+  - Claude: request shape (`output_config.format`, effort, fallbacks only for supported models) and error mapping
+    (refusal, max_tokens, empty, invalid JSON, connection error, 429).
+  - OpenAI: strict format, `store=false`, refusal and incomplete responses.
+  - Transcriber: request shape and error mapping.
+- Bot flows through the real aiogram dispatcher with a fake provider:
+  - all 5 spec examples;
+  - shared list and named lists;
+  - weekly every-other-week rule;
+  - a clarifying question with context;
+  - AI down and invalid plan both fall back to the offline parser;
+  - daily limit: notice once, then basic mode;
+  - **prompt injection**: a model "told" to delete another user's task finds nothing, and the other user's data is untouched;
+  - complete and delete only after a tap;
+  - multiple actions; HTML in model text is escaped; time in the past is refused.
+- Voice: the recognised text is shown first; a reminder is created only after "Do it"; save as note;
+  too long → refused without calling the API; transcription error; voice disabled.
+- Alembic: `upgrade head` → `check` → `downgrade base` passes with the new migration.
+- `ruff check`: clean.
+
+### NOT verified yet (honest list)
+- **Real API calls to Claude or OpenAI** were not made: no API keys, and making them costs money.
+  Recognition quality on real phrases, latency and cost per request are therefore not measured yet.
+  To verify, follow `docs/SETUP_UK.md` step 3b and checks 16–24.
+- The OpenAI default model id `gpt-6.2-astra` and `gpt-transcribe` were taken from the OpenAI docs on 2026-12-07. Their prices were not checked.
+- Real Telegram voice download (`bot.download`) is replaced by a stub in tests.
+- Everything from stage 1's list (PostgreSQL, real Telegram client, docker compose) is still pending.
+
+### Known limitations / decisions
+- The DB transaction stays open while the AI call runs (up to `AI_TIMEOUT_SECONDS` × 3 attempts). This is fine for a
+  10+10 connection pool at portfolio scale. At high load, the AI call should move outside the transaction.
+- A failed AI call still counts against the daily quota. This is deliberate, so errors cannot be used to get unlimited requests.
+- Keyword search for complete/delete uses simple stems. Very different wording ("the call" vs "phone Anna") may not match;
+  the bot then says nothing was found.
+- Voice requires OpenAI, because Anthropic has no speech-to-text API. faster-whisper is documented as an option, not bundled.
 
 ## Stage 1 — 2026-12-07
 
@@ -98,5 +175,8 @@
 ### Next steps
 1. User: install Docker Desktop, create the bot in @BotFather, fill `.env`, `docker compose up -d --build`.
 2. Run the test suite against PostgreSQL and go through the manual Telegram checklist.
-3. Stage 2: AI layer (provider abstraction for Claude/OpenAI, strict schema validation, daily AI quota,
-   prompt-injection-safe action execution) and voice messages.
+3. Stage 2 is done; see above.
+
+## Next steps (after stage 2)
+1. User: optionally add an API key (step 3b in `docs/SETUP_UK.md`) and run checks 16–24. Set a spending limit in the provider console first.
+2. Stage 3: digests, weekly statistics, admin panel, export, delete-all, demo mode.

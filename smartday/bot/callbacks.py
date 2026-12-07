@@ -59,5 +59,9 @@ class QuickCb(CallbackData, prefix="q"):
     v: str = ""
 
 
+class VoiceCb(CallbackData, prefix="v"):
+    a: str  # run
+
+
 class UndoCb(CallbackData, prefix="u"):
     a: str = "undo"

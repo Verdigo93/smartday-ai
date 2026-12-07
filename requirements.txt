@@ -6,3 +6,6 @@ asyncpg==0.32.0
 pydantic-settings==2.16.4
 python-dateutil==4.0.0
 tzdata==2026.6
+# AI providers (stage 2). Official SDKs, only used when AI_PROVIDER / VOICE_PROVIDER are set.
+anthropic==2.17.0
+openai==3.65.0

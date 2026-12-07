@@ -204,4 +204,17 @@ TEXTS = {
     "set.tz_saved": "🕒 Time zone: {tz}. Your local time is {now}.",
     "set.quiet_saved": "🌙 Quiet hours: {quiet}.",
     "lang.name": "English",
+    # AI & voice
+    "ai.limit": "ℹ️ You've used today's {limit} AI requests. Until tomorrow I work in basic mode — simple phrases like “tomorrow at 10 call Anna” still work.",
+    "ai.limit_voice": "🎙 Today's AI limit is used up, so voice messages are off until tomorrow. Text messages still work without AI.",
+    "ai.unsupported": "I help with tasks, reminders, lists and notes. For example: <i>remind me tomorrow at 10 AM to call my client</i>.",
+    "ai.not_found_task": "🔎 No open tasks match “{query}”.",
+    "ai.not_found_rem": "🔎 No reminders match “{query}”.",
+    "ai.pick_task": "🔎 Several tasks match “{query}”. Pick one:",
+    "ai.pick_rem": "🔎 Several reminders match “{query}”. Pick one:",
+    "voice.off": "🎙 Voice recognition is turned off. Please send a text message.",
+    "voice.too_long": "🎙 The voice message is too long — {max} s max. Please make it shorter.",
+    "voice.failed": "🎙 I couldn't recognise the voice message. Try again or type it.",
+    "voice.heard": "🎙 Recognised text:\n\n<i>{text}</i>\n\nShall I do it?",
+    "btn.run": "✅ Do it",
 }
