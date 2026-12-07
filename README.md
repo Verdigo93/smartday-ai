@@ -7,7 +7,8 @@ shopping lists and notes in one chat. You write to it in plain Ukrainian,
 English or Russian, for example “tomorrow at 10 call my client”, and it sorts
 the message into the right place.
 
-> Status: **Stage 4 of 6 — Telegram Mini App**. See [PROGRESS.md](PROGRESS.md).
+> Status: **Stage 5 of 6 — testing and optimisation**: 235 + 13 tests, 87 % coverage,
+> load-tested with 300 simultaneous users ([report](docs/TESTING.md)). See [PROGRESS.md](PROGRESS.md).
 
 ## Features (stage 1)
 
@@ -190,6 +191,10 @@ Reminders use the opposite policy (at least once), because a lost reminder is wo
 **Privacy.** Logs contain ids and error types only, never the text of messages, tasks or notes.
 Usage metrics are daily counters without user ids; the error log stores the error class and place only.
 
+**Built for bursts.** The transaction is committed before every Telegram API call, so a slow network never
+holds a database connection; the worker sends up to 8 messages in parallel under the rate limiter.
+With 300 users writing at the same moment: 0 errors, ~90 messages/s on SQLite ([details](docs/TESTING.md)).
+
 **No Redis is needed.** Dialog state (FSM) is stored in PostgreSQL in the same transaction as the data change.
 
 ## Tech stack
@@ -218,6 +223,8 @@ pytest --cov                                     # SQLite, no network needed
 TEST_DATABASE_URL=postgresql+asyncpg://smartday:<password>@localhost:5432/smartday_test pytest
 cd webapp && npm install && npm test && npm run build   # Mini App: unit tests, type check, build
 ```
+
+Coverage and load test: see [docs/TESTING.md](docs/TESTING.md) (`python -m loadtest.run --users 300`).
 
 AI tests use fake providers and stub SDK clients, so **no API calls and no costs** are made in tests.
 

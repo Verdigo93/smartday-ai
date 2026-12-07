@@ -27,6 +27,17 @@ def pick_language(telegram_code: str | None) -> str:
     return get_settings().default_language
 
 
+ACTIVITY_RESOLUTION = dt.timedelta(minutes=5)
+
+
+def touch(user: User, now: dt.datetime) -> None:
+    """Record activity. Rewriting the row on every message is a needless write: 5-minute precision is plenty
+    for "active today" statistics and the 14-day digest pause."""
+    last = user.last_active_at
+    if last is None or now - last >= ACTIVITY_RESOLUTION:
+        user.last_active_at = now
+
+
 async def get_or_create(session: AsyncSession, user_id: int, telegram_lang: str | None) -> tuple[User, bool]:
     user = await session.get(User, user_id)
     if user is not None:

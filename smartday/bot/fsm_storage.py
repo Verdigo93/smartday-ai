@@ -30,6 +30,23 @@ class DbStorage(BaseStorage):
     def _key(self, key: StorageKey) -> str:
         return self.key_builder.build(key)
 
+    @staticmethod
+    async def _get(s: AsyncSession, key: str) -> FsmRecord | None:
+        """The session's identity map remembers found records; this also remembers absent ones,
+        so one update reads its (usually empty) dialog state from the database once, not 3-4 times."""
+        missing: set[str] = s.info.setdefault("fsm_missing", set())
+        if key in missing:
+            return None
+        rec = await s.get(FsmRecord, key)
+        if rec is None:
+            missing.add(key)
+        return rec
+
+    @staticmethod
+    def _add(s: AsyncSession, rec: FsmRecord) -> None:
+        s.add(rec)
+        s.info.setdefault("fsm_missing", set()).discard(rec.key)
+
     @asynccontextmanager
     async def _session(self, write: bool) -> AsyncIterator[AsyncSession]:
         shared = current_session.get()
@@ -46,30 +63,30 @@ class DbStorage(BaseStorage):
     async def set_state(self, key: StorageKey, state: str | State | None = None) -> None:
         value = state.state if isinstance(state, State) else state
         async with self._session(write=True) as s:
-            rec = await s.get(FsmRecord, self._key(key))
+            rec = await self._get(s, self._key(key))
             if rec is None:
                 if value is not None:
-                    s.add(FsmRecord(key=self._key(key), state=value, data={}))
+                    self._add(s, FsmRecord(key=self._key(key), state=value, data={}))
             else:
                 rec.state = value
 
     async def get_state(self, key: StorageKey) -> str | None:
         async with self._session(write=False) as s:
-            rec = await s.get(FsmRecord, self._key(key))
+            rec = await self._get(s, self._key(key))
             return rec.state if rec else None
 
     async def set_data(self, key: StorageKey, data: Mapping[str, Any]) -> None:
         async with self._session(write=True) as s:
-            rec = await s.get(FsmRecord, self._key(key))
+            rec = await self._get(s, self._key(key))
             if rec is None:
                 if data:
-                    s.add(FsmRecord(key=self._key(key), state=None, data=dict(data)))
+                    self._add(s, FsmRecord(key=self._key(key), state=None, data=dict(data)))
             else:
                 rec.data = dict(data)
 
     async def get_data(self, key: StorageKey) -> dict[str, Any]:
         async with self._session(write=False) as s:
-            rec = await s.get(FsmRecord, self._key(key))
+            rec = await self._get(s, self._key(key))
             return dict(rec.data) if rec and rec.data else {}
 
     async def close(self) -> None:

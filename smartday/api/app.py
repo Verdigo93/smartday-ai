@@ -119,7 +119,7 @@ def create_app(settings: Settings | None = None, sessionmaker: async_sessionmake
             try:
                 user, _ = await user_service.get_or_create(session, tg.id, tg.language_code)
                 now = dt.datetime.now(dt.UTC)
-                user.last_active_at = now
+                user_service.touch(user, now)
                 request.state.lang = user.language
                 request.state.first_name = tg.first_name
                 yield Ctx(session, user, now)

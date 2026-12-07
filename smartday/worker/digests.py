@@ -17,6 +17,7 @@ content. Inside quiet hours a digest is postponed to the end of quiet hours.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 from dataclasses import dataclass
@@ -138,14 +139,19 @@ class DigestScheduler:
         now = now or dt.datetime.now(dt.UTC)
         st = DigestStats()
         await self.initialise(now)
-        for user_id, kind in await self.claim(now, st):
-            try:
-                await self.send(user_id, kind, now, st)
-            except Exception as e:  # one broken digest must not stop the others
-                log.exception("digest %s failed", kind)
-                st.failed += 1
-                async with self.sessionmaker() as session, session.begin():
-                    await metrics.record_error(session, "worker", type(e).__name__, f"digest:{kind}")
+        gate = asyncio.Semaphore(max(1, self.settings.worker_send_concurrency))
+
+        async def one(user_id: int, kind: str) -> None:
+            async with gate:
+                try:
+                    await self.send(user_id, kind, now, st)
+                except Exception as e:  # one broken digest must not stop the others
+                    log.exception("digest %s failed", kind)
+                    st.failed += 1
+                    async with self.sessionmaker() as session, session.begin():
+                        await metrics.record_error(session, "worker", type(e).__name__, f"digest:{kind}")
+
+        await asyncio.gather(*(one(uid, kind) for uid, kind in await self.claim(now, st)))
         if st.sent or st.failed:
             log.info("digests: sent=%d empty=%d skipped=%d postponed=%d failed=%d",
                      st.sent, st.empty, st.skipped, st.postponed, st.failed)

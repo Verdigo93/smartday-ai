@@ -8,8 +8,44 @@
 | 2 | AI (Claude/OpenAI via env), voice messages | ✅ Code + automated tests (fake providers) · ⏳ real API calls not made (no keys) |
 | 3 | Digests, weekly stats, export (JSON/CSV/ICS), delete-all, admin panel, demo mode, Russian language | ✅ Code + automated tests · ⏳ Telegram/PostgreSQL checks pending |
 | 4 | Telegram Mini App: dashboard, tasks, calendar, stats, lists; initData auth; Telegram themes | ✅ Code + automated tests + browser check · ⏳ check inside real Telegram pending (needs HTTPS tunnel) |
-| 5 | Testing & optimisation | not started |
+| 5 | Testing & optimisation: coverage report, load test (300 users), 4 performance fixes | ✅ Done on SQLite · ⏳ load test on PostgreSQL pending (needs Docker) |
 | 6 | Deployment & portfolio materials | not started |
+
+## Stage 5 — 2026-12-07
+
+### Done
+- **Load test** `loadtest/run.py` (`python -m loadtest.run --users 300`): production code, 300 simultaneous users with
+  realistic data, emulated Telegram API with 80 ms latency. Scenarios: bot (2 400 messages at once), Mini App API
+  (2 400 requests), 300 reminders due in the same minute, 300 morning digests. Works on SQLite or a throwaway
+  PostgreSQL database (`--db-url`, refuses names without "test"/"load" because it wipes the database).
+- **Performance fixes found by it:**
+  1. `CommitBeforeSend` request middleware: commit before every Telegram API call, so handlers never hold a DB
+     connection during network waits (bot: pool exhaustion + 207 errors → 0 errors, 9 → 92 msg/s).
+  2. FSM storage caches absent records per update; aiogram's FSM middleware moved inside our DB session
+     (3–4 dialog-state reads per message → 1).
+  3. `last_active_at` written at most every 5 minutes instead of on every message / API request.
+  4. Worker sends reminders and digests with bounded concurrency (`WORKER_SEND_CONCURRENCY=8`) under the shared
+     rate limiter; HTTP 429 pauses all senders (8 → 25 msg/s, i.e. Telegram's limit).
+- **Coverage report** `docs/TESTING.md`; new tests for the inline date picker (all paths, stale buttons, past
+  times, typed times), notes, and the four performance guarantees. Chat calendar 42 % → 93 %, notes 63 % → 100 %.
+
+### Verified (how)
+- `pytest`: **235 passed** (12 new: `test_stage5.py`, `test_chat_flows.py`). Coverage **89.5 % lines, 87.0 % lines +
+  branches**. `ruff` clean. `vitest` 13 passed.
+- Load test, 300 users, SQLite: all 4 scenarios 0 errors (table in `docs/TESTING.md`). Before/after comparison
+  run on the original code (stashed) and the optimised code.
+
+### NOT verified yet (honest list)
+- Load test on PostgreSQL (no Docker here): expected faster than SQLite (20 connections instead of 1), not measured.
+- Real Telegram latency and limits under load.
+
+### Known limitations / decisions
+- Committing before a Telegram call means a handler that fails *after* sending keeps the changes made before the
+  send (the user has already been told they were saved). This is the intended order.
+- Frontend coverage is not measured (would need a new package, `@vitest/coverage-v8`); 13 unit tests cover the logic.
+
+### Next steps
+1. Stage 6: portfolio materials (README showcase, Upwork case, cover letter, video script, logo concept, deployment guide).
 
 ## Stage 4 — 2026-12-07
 
@@ -300,7 +336,7 @@
 2. Run the test suite against PostgreSQL and go through the manual Telegram checklist.
 3. Stage 2 is done; see above.
 
-## Next steps (after stage 4)
-1. User: Docker + token + PostgreSQL, then manual checks 1–43 from `docs/SETUP_UK.md`
-   (AI checks 16–24 need an API key; Mini App checks 34–43 need an HTTPS tunnel).
-2. Stage 5: testing and optimisation.
+## Next steps (after stage 5)
+1. Stage 6: portfolio materials and deployment guide (agreed: no paid server for now; demo by video + GitHub).
+2. At the very end, together with the user: Docker + token + PostgreSQL, manual checks 1–44 from `docs/SETUP_UK.md`
+   (AI checks 16–24 need an API key; Mini App checks 34–43 need an HTTPS tunnel; 44 = load test on PostgreSQL).

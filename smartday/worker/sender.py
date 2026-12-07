@@ -48,6 +48,10 @@ class RateLimiter:
         self._chat_next: dict[int, float] = {}
         self._lock = asyncio.Lock()
 
+    def pause(self, seconds: float) -> None:
+        """Telegram asked us to slow down (HTTP 429): every sender waits, not only the one that got it."""
+        self._next_global = max(self._next_global, self._clock() + seconds)
+
     async def wait(self, chat_id: int) -> None:
         async with self._lock:
             now = self._clock()
@@ -77,7 +81,7 @@ async def deliver(
             return SendResult.OK
         except TelegramRetryAfter as e:
             log.warning("telegram flood control, retry after %ss", e.retry_after)
-            await sleep(float(e.retry_after) + 0.5)
+            limiter.pause(float(e.retry_after) + 0.5)  # the next limiter.wait() sleeps it off
         except TelegramForbiddenError:
             return SendResult.BLOCKED
         except TelegramBadRequest as e:

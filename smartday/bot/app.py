@@ -16,7 +16,12 @@ from smartday.ai.speech import Transcriber, make_transcriber
 from smartday.bot.fsm_storage import DbStorage
 from smartday.bot.handlers import admin, calendar, common, insights, lists, notes, quick, reminders, tasks
 from smartday.bot.handlers import settings as settings_handlers
-from smartday.bot.middlewares import DbSessionMiddleware, ErrorReplyMiddleware, RateLimitMiddleware
+from smartday.bot.middlewares import (
+    DbSessionMiddleware,
+    ErrorReplyMiddleware,
+    RateLimitMiddleware,
+    install_request_middlewares,
+)
 from smartday.config import Settings, get_settings
 from smartday.db.session import make_engine, make_sessionmaker
 from smartday.logging_setup import setup_logging
@@ -70,12 +75,17 @@ def build_dispatcher(
     dp.update.outer_middleware(RateLimitMiddleware(settings.rate_limit_per_minute))
     dp.update.outer_middleware(ErrorReplyMiddleware(sessionmaker))
     dp.update.outer_middleware(DbSessionMiddleware(sessionmaker))
+    # aiogram registers its FSM middleware first; moving it after ours makes it read the dialog state
+    # inside the update's DB session (one query instead of two, and no extra connection)
+    dp.update.outer_middleware.unregister(dp.fsm)
+    dp.update.outer_middleware.register(dp.fsm)
     dp.include_routers(*(m.router for m in HANDLER_MODULES))
     return dp
 
 
 def make_bot(token: str) -> Bot:
-    return Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True))
+    bot = Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True))
+    return install_request_middlewares(bot)
 
 
 async def set_commands(bot: Bot, demo_mode: bool = False, webapp: bool = False) -> None:

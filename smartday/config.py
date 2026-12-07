@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     worker_interval_seconds: int = 20
     worker_batch_size: int = 100
     worker_lease_seconds: int = 120
+    # messages sent in parallel by the worker (still within the rate limits below)
+    worker_send_concurrency: int = 8
 
     # Telegram broadcast limits (official FAQ: ~30 msg/s overall, 1 msg/s per chat)
     send_global_per_second: float = 25.0

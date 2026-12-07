@@ -93,6 +93,9 @@ def make_bot() -> tuple[Bot, FakeSession]:
     session = FakeSession()
     bot = Bot(token="123456:TEST-token-for-tests", session=session)
     bot._me = BOT_USER  # type: ignore[attr-defined]
+    from smartday.bot.middlewares import install_request_middlewares
+
+    install_request_middlewares(bot)  # same request pipeline as production
     return bot, session
 
 

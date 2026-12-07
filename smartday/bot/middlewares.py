@@ -9,7 +9,10 @@ from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from aiogram import BaseMiddleware
+from aiogram import BaseMiddleware, Bot
+from aiogram.client.session.middlewares.base import BaseRequestMiddleware, NextRequestMiddlewareType
+from aiogram.methods import TelegramMethod
+from aiogram.methods.base import TelegramType
 from aiogram.types import CallbackQuery, Message, TelegramObject, Update
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -144,7 +147,7 @@ class DbSessionMiddleware(BaseMiddleware):
             if tg_user is not None and not tg_user.is_bot:
                 user, created = await user_service.get_or_create(session, tg_user.id, tg_user.language_code)
                 now = dt.datetime.now(dt.UTC)
-                user.last_active_at = now
+                user_service.touch(user, now)
                 if user.is_blocked:  # the user is back: resume paused reminders
                     user.is_blocked = False
                     await session.execute(
@@ -165,3 +168,26 @@ class DbSessionMiddleware(BaseMiddleware):
                 current_session.reset(token)
             await session.commit()
             return result
+
+
+class CommitBeforeSend(BaseRequestMiddleware):
+    """Commit the update's transaction before every call to the Telegram API.
+
+    A Telegram round trip takes 50-150 ms. Without this the handler would hold its database connection
+    (and row locks) for that whole time, so the connection pool, not the CPU, would limit how many users
+    the bot serves at once (found by the stage 5 load test). It is also the honest order: the user is told
+    "saved" only after the data really is saved. Work after the call continues in a new transaction.
+    """
+
+    async def __call__(
+        self, make_request: NextRequestMiddlewareType[TelegramType], bot: Bot, method: TelegramMethod[TelegramType],
+    ) -> Any:
+        session = current_session.get()
+        if session is not None and session.in_transaction():
+            await session.commit()
+        return await make_request(bot, method)
+
+
+def install_request_middlewares(bot: Bot) -> Bot:
+    bot.session.middleware(CommitBeforeSend())
+    return bot

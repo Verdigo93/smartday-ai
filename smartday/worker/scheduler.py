@@ -167,14 +167,21 @@ class ReminderScheduler:
         stats = TickStats()
         ids = await self.claim(now)
         stats.claimed = len(ids)
-        for rid in ids:
-            try:
-                await self.process(rid, now, stats)
-            except Exception as e:  # never let one bad row stop the queue
-                log.exception("failed to process reminder %s", rid)
-                stats.errors.append(f"reminder {rid}: {type(e).__name__}")
-                async with self.sessionmaker() as session, session.begin():
-                    await metrics.record_error(session, "worker", type(e).__name__, "reminder:process")
+        # Send in parallel: each message waits ~0.1 s for Telegram, so one-by-one sending could not reach
+        # the allowed 25 msg/s. The shared rate limiter still enforces the limits.
+        gate = asyncio.Semaphore(max(1, self.settings.worker_send_concurrency))
+
+        async def one(rid: int) -> None:
+            async with gate:
+                try:
+                    await self.process(rid, now, stats)
+                except Exception as e:  # never let one bad row stop the queue
+                    log.exception("failed to process reminder %s", rid)
+                    stats.errors.append(f"reminder {rid}: {type(e).__name__}")
+                    async with self.sessionmaker() as session, session.begin():
+                        await metrics.record_error(session, "worker", type(e).__name__, "reminder:process")
+
+        await asyncio.gather(*(one(rid) for rid in ids))
         self.last_tick, self.last_stats = now, stats
         if stats.claimed:
             log.info(
